@@ -30,8 +30,8 @@
 
   function buildModel(state, now) {
     const { dob } = state, years = state.years, total = years * 52;
-    const m = { years, total, current: -1, fill: new Array(total).fill(null), marks: new Map(), labels: [],
-      stages: [], tail: [], lived: 0, toGo: 0, name: state.name || '', now, dated: !!dob };
+    const m = { years, total, current: -1, fill: new Array(total).fill(null), under: new Array(total).fill(null), marks: new Map(), labels: [],
+      stages: [], tail: [], goals: [], lived: 0, toGo: 0, name: state.name || '', now, dated: !!dob };
     if (!dob) return m;
     const at = day => D.weekIndex(dob, day);
     const born = D.birthday(dob, 0), end = D.birthday(dob, years) - 1;
@@ -51,8 +51,14 @@
       if (s.b < born || s.a > end) { s.weeks = 0; continue; }
       const from = at(Math.max(s.a, born)), to = at(Math.min(s.b, end));
       s.weeks = to - from + 1;
-      for (let i = from; i <= to; i++) m.fill[i] = s;
+      for (let i = from; i <= to; i++) {
+        // The other half of a split square: whichever long overlap started most recently.
+        if (state.split !== false) m.under[i] = [m.fill[i], m.under[i]].find(x => x && shared(x, s)) || null;
+        m.fill[i] = s;
+      }
     }
+
+    m.overlap = m.stages.some((x, i) => x.weeks && m.stages.slice(0, i).some(y => y.weeks && shared(x, y)));
 
     const add = (day, text, kind, date) => {
       if (day < born || day > end) return;
@@ -67,16 +73,29 @@
       for (const e of p.events) if (!state.hidden[e.id]) add(D.resolve(D.fromIso(e.date), 'mark'), e.label, 'event');
     }
     m.labels.sort((x, y) => x.day - y.day);
-    m.tail = state.tail.map(t => ({ id: t.id, label: t.label, count: tailCount(t, dob, years, now) }));
+    m.tail = state.tail.map(t => ({ id: t.id, label: t.label, count: tailCount(t, dob, years, now),
+      // Time with a child runs out at an age, so the poster says which.
+      caption: t.until <= 30 ? `${t.label} until ${t.until}` : `${t.label} left` }));
+    m.goals = state.goals.map(g => {
+      const mark = state.marks.find(k => k.id === g.id), day = mark && markDay(mark.date, dob);
+      return { id: g.id, label: g.label, done: !!g.done, day, detail: goalDetail(g, mark && mark.date, day, now) };
+    });
     return m;
   }
+  function goalDetail(goal, date, day, now) {
+    if (!date) return goal.done ? 'Done' : '';
+    const weeks = Math.round((day - now) / 7), when = D.format(date);
+    if (goal.done) return when + ', done';
+    if (day < now || !weeks || (!date.m && day - now < 366)) return when; // a bare year is too rough to count down to once it's close
+    return `${when}, ${date.d ? '' : 'about '}${num(weeks)} ${weeks === 1 ? 'week' : 'weeks'} away`;
+  }
 
-  // Other stages that share more than a year with this one. Less than that is usually two stages
-  // meeting in the same year, which looks right on the grid.
+  // Whether two stages share more than a year. Less than that is usually two stages meeting in the same year.
+  const shared = (x, y) => Math.min(x.b, y.b) - Math.max(x.a, y.a) > 366;
   function overlapping(m, id) {
     const s = m.stages.find(x => x.id === id);
     if (!s) return [];
-    return m.stages.filter(x => x !== s && Math.min(x.b, s.b) - Math.max(x.a, s.a) > 366).map(x => x.label);
+    return m.stages.filter(x => x !== s && shared(x, s)).map(x => x.label);
   }
 
   // Rows are grouped in tens with a small gap so ages are easy to find.
@@ -100,13 +119,23 @@
     return best;
   }
 
+  // Two stages at once: the older one above the diagonal, the newer one below. The diagonal runs the other way
+  // from a world event's, so a square can show all three.
+  function split(ctx, x, y, cell, o) {
+    const { under, ...top } = o, half = (from, to) => { ctx.beginPath(); ctx.moveTo(x, y + cell); ctx.lineTo(x + cell, y); ctx.lineTo(from, to); ctx.closePath(); ctx.clip(); };
+    square(ctx, x, y, cell, { ...top, colour: under });
+    ctx.save(); half(x + cell, y + cell); square(ctx, x, y, cell, top); ctx.restore();
+  }
   function square(ctx, x, y, cell, o) {
+    if (o.under && !o.current && o.kind !== 'milestone') return split(ctx, x, y, cell, o);
     const gap = Math.max(1, Math.round(cell * 0.18)), s = cell - gap;
     const g = gap / 2, base = o.colour || (o.key ? INK : BLANK);
     if (o.current) {
       const e = Math.max(2, Math.round(cell * 0.22));
       ctx.fillStyle = INK; ctx.fillRect(x - e, y - e, cell + 2 * e, cell + 2 * e);
       ctx.fillStyle = SIGN; ctx.fillRect(x, y, cell, cell);
+    } else if (o.kind) {
+      ctx.fillStyle = PAPER; ctx.fillRect(x, y, cell, cell);
     } else if (o.future) {
       const w = Math.max(1, Math.round(cell * (o.colour ? 0.13 : 0.07)));
       if (o.colour) { ctx.fillStyle = tint(o.colour, 0.22); ctx.fillRect(x + g, y + g, s, s); }
@@ -117,7 +146,6 @@
     }
     if (o.kind === 'milestone') {
       if (!o.current) {
-        ctx.fillStyle = PAPER; ctx.fillRect(x, y, cell, cell);
         const w = Math.max(1, Math.round(cell * 0.14));
         if (o.future) { ctx.strokeStyle = INK; ctx.lineWidth = w; ctx.strokeRect(x + g + w / 2, y + g + w / 2, s - w, s - w); }
         else { ctx.fillStyle = INK; ctx.fillRect(x + g, y + g, s, s); }
@@ -125,7 +153,6 @@
       ctx.fillStyle = o.future || o.current ? INK : PAPER;
       ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, s * 0.27, 0, Math.PI * 2); ctx.fill();
     } else if (o.kind === 'event' && !o.current) {
-      ctx.fillStyle = PAPER; ctx.fillRect(x, y, cell, cell);
       ctx.fillStyle = base; ctx.beginPath();
       ctx.moveTo(x + g, y + g); ctx.lineTo(x + g, y + g + s); ctx.lineTo(x + g + s, y + g + s); ctx.fill();
     }
@@ -137,7 +164,7 @@
       const x = L.x + (i % 52) * L.cell, y = rowY(L, Math.floor(i / 52));
       const marks = m.marks.get(i), stage = m.fill[i];
       const o = {
-        future: i > m.current, current: i === m.current, colour: stage && stage.colour,
+        future: i > m.current, current: i === m.current, colour: stage && stage.colour, under: m.under[i] && m.under[i].colour,
         kind: marks && (marks.some(k => k.kind === 'milestone') ? 'milestone' : 'event')
       };
       if (o.current) now = [x, y, o]; else square(ctx, x, y, L.cell, o);
@@ -162,6 +189,15 @@
     let t = text;
     while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
     return t.trimEnd() + '…';
+  }
+
+  // Breaks text over at most two lines.
+  function twoLines(ctx, text, max) {
+    if (ctx.measureText(text).width <= max) return [text];
+    const words = text.split(' ');
+    let n = words.length - 1;
+    while (n > 1 && ctx.measureText(words.slice(0, n).join(' ')).width > max) n--;
+    return [fit(ctx, words.slice(0, n).join(' '), max), fit(ctx, words.slice(n).join(' '), max)].filter(Boolean);
   }
 
   // Spreads labels down the margin so none overlap, keeping each as near its row as possible.
@@ -229,10 +265,12 @@
     canvas.style.height = canvas.height / dpr + 'px';
     const ctx = canvas.getContext('2d'), now = Math.floor(m.current / 13);
     for (let i = 0; i < m.years * 4; i++) {
-      const weeks = Array.from({ length: 13 }, (_, w) => i * 13 + w), stage = weeks.map(w => m.fill[w]).find(Boolean);
+      const weeks = Array.from({ length: 13 }, (_, w) => i * 13 + w), week = weeks.find(w => m.fill[w]), stage = m.fill[week], under = m.under[week];
       const mine = weeks.some(w => (m.marks.get(w) || []).some(k => k.kind === 'milestone'));
-      ctx.fillStyle = i === now || mine ? INK : i > now ? stage ? tint(stage.colour, 0.45) : '#DDE1E4' : stage ? stage.colour : BLANK;
-      ctx.fillRect(left(Math.floor(i / 4)), 2 + (i % 4) * cell, cell - 1, cell - 1);
+      const x = left(Math.floor(i / 4)), y = 2 + (i % 4) * cell, s = cell - 1, plain = i === now || mine;
+      const shade = st => i > now ? st ? tint(st.colour, 0.45) : '#DDE1E4' : st ? st.colour : BLANK;
+      ctx.fillStyle = plain ? INK : shade(under || stage); ctx.fillRect(x, y, s, s);
+      if (under && !plain) { ctx.fillStyle = shade(stage); ctx.beginPath(); ctx.moveTo(x, y + s); ctx.lineTo(x + s, y); ctx.lineTo(x + s, y + s); ctx.fill(); }
     }
   }
 
@@ -265,7 +303,7 @@
 
   // A-series proportions. Kept under 16.7 million pixels, the most an iPhone canvas allows.
   const POSTER_COUNTS = 6;
-  function drawPoster(m, { priv = false, width } = {}) {
+  function drawPoster(m, { priv = false, goals = true, width } = {}) {
     const W = 3307, H = 4677, M = 190;
     const [c, ctx] = sheet(W, H, width);
     ctx.fillStyle = INK; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
@@ -288,7 +326,8 @@
     }
     ctx.fillStyle = INK; ctx.fillRect(M, M + 540, W - 2 * M, 22);
 
-    const tail = priv ? [] : m.tail.slice(0, POSTER_COUNTS), foot = tail.length ? 380 : 110;
+    const tail = priv ? [] : m.tail.slice(0, POSTER_COUNTS), list = priv || !goals ? [] : m.goals;
+    const band = 270, foot = 110 + (tail.length ? band : 0) + (list.length ? band + 40 : 0);
     const top = M + 640, room = H - M - foot - top, ages = 100, labelW = 800;
     const cell = Math.floor(Math.min(room / rowUnits(m.years), (W - 2 * M - ages - labelW) / 52));
     const L = { x: M + ages, y: top, cell, ageSize: 40 };
@@ -301,13 +340,28 @@
       drawLabels(ctx, m, L, lx, W - M - lx, size);
     }
 
+    if (list.length) {
+      const y = H - M - 340 - (tail.length ? band : 0), w = (W - 2 * M) / Math.max(3, list.length);
+      ctx.fillStyle = INK; ctx.fillRect(M, y, W - 2 * M, 8);
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      ctx.font = font(400, 44); ctx.fillText('What matters most', M, y + 66);
+      const small = Math.floor(44 * Math.min(1, ...list.map(g => (w - 100) / (ctx.measureText(g.detail).width || 1))));
+      list.forEach((g, i) => {
+        const x = M + i * w; ctx.font = font(700, 60); ctx.fillStyle = g.done ? MUTED : INK;
+        ctx.fillText(String(i + 1), x, y + 146);
+        const lines = twoLines(ctx, g.label, w - 100);
+        lines.forEach((t, n) => ctx.fillText(t, x + 48, y + 146 + n * 60));
+        ctx.font = font(400, small); ctx.fillStyle = MUTED;
+        ctx.fillText(fit(ctx, g.detail, w - 100), x + 48, y + 146 + lines.length * 60);
+      });
+    }
     if (tail.length) {
       const y = H - M - 300, w = (W - 2 * M) / Math.max(4, tail.length);
       ctx.fillStyle = INK; ctx.fillRect(M, y, W - 2 * M, 8);
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
       tail.forEach((t, i) => {
         ctx.font = font(700, 130); ctx.fillText(num(t.count), M + i * w, y + 135);
-        ctx.font = font(400, 44); ctx.fillText(fit(ctx, t.label + ' left', w - 30), M + i * w, y + 192);
+        ctx.font = font(400, 44); ctx.fillText(fit(ctx, t.caption, w - 30), M + i * w, y + 192);
       });
     }
     ctx.font = font(400, 44); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';

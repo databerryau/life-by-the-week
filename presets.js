@@ -57,11 +57,13 @@
     ['Long service leave', null], ['Retire', b => ({ y: b.y + 67, m: b.m })]
   ];
 
-  // [label, times a year, counts time with another person]
+  // [label, times a year, counts time with another person, the age it stops at]
   const TAIL = [
     ['Summers', 1], ['Christmases', 1], ['Books', 12], ['Beach swims', 10], ['Full moons', 12.37],
     ['Grand Finals', 1], ['Federal elections', 1 / 3], ['Overseas trips', 0.5], ['Dinners with old friends', 6],
-    ['Visits with Mum', 12, true], ['Visits with Dad', 12, true], ['Christmases with my parents', 1, true]
+    ['Visits with Mum', 12, true], ['Visits with Dad', 12, true], ['Christmases with my parents', 1, true],
+    ['Weekends with the kids', 52, true, 18], ['School holidays with the kids', 4, true, 18], ['Bedtime stories', 150, true, 10],
+    ['Weekends with my partner', 52, true], ['Anniversaries', 1, true]
   ];
 
   const pair = ([label, guess, colour]) => ({ label, guess, colour });
@@ -71,7 +73,7 @@
     LAYERS: LAYERS.map(l => ({ ...l, presets: l.presets.map(pair) })),
     MILESTONES: MILESTONES.map(pair),
     PLANS: PLANS.map(pair),
-    TAIL: TAIL.map(([label, perYear, person]) => ({ label, perYear, person: !!person })),
+    TAIL: TAIL.map(([label, perYear, person, until]) => ({ label, perYear, person: !!person, until })),
     EXAMPLE: {
       v: 1, name: 'Sam', dob: { y: 1986, m: 9, d: 14 }, years: 90, layer: 'life', example: true,
       stages: [
@@ -98,6 +100,7 @@
         ['Jo born', { y: 2018, m: 3, d: 21 }], ['Max born', { y: 2020, m: 8, d: 4 }],
         ['Lap of Australia', { y: 2029, m: 5 }], ['Mortgage gone', { y: 2041, m: 6 }]
       ].map(([label, date], i) => ({ id: 'm' + i, label, date })),
+      goals: [{ id: 'm6', label: 'Lap of Australia' }, { id: 'g0', label: 'Write down Mum’s recipes' }, { id: 'g1', label: 'Teach Jo and Max to surf' }],
       packs: { au: true }, hidden: {},
       tail: [
         { id: 't0', label: 'Summers', perYear: 1 },

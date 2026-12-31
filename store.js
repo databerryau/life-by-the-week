@@ -4,8 +4,9 @@
   const P = root.LBW && root.LBW.presets || require('./presets.js');
   const PACKS = root.LBW && root.LBW.PACKS || require('./events.js');
   const KEY = 'life-by-the-week';
+  const MOST_GOALS = 5;
   const LENGTHS = [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120], OLDEST = 115;
-  const blank = () => ({ v: 1, name: '', dob: null, years: 90, layer: 'life', stages: [], marks: [], packs: {}, hidden: {}, tail: [] });
+  const blank = () => ({ v: 1, name: '', dob: null, years: 90, layer: 'life', stages: [], marks: [], goals: [], packs: {}, hidden: {}, tail: [] });
   let n = 0;
   const newId = () => Date.now().toString(36) + (n++).toString(36);
 
@@ -72,6 +73,7 @@
       return id;
     };
     if (layers.includes(raw.layer)) s.layer = raw.layer;
+    if (raw.split === false) s.split = false; // squares are split between overlapping stages unless this is turned off
     for (const x of list(raw.stages)) {
       const start = date(x && x.start), end = date(x && x.end), label = text(x && x.label);
       if (!start || !label || !layers.includes(x.layer) || (x.end && !end)) continue;
@@ -82,6 +84,12 @@
     for (const x of list(raw.marks)) {
       const when = date(x && x.date), label = text(x && x.label);
       if (when && label) s.marks.push({ id: idOf(x), label, date: when });
+    }
+    // A goal with a date shares its id with the milestone that holds the date, so there's only one copy of it.
+    for (const x of list(raw.goals)) {
+      const label = text(x && x.label); if (!label || s.goals.length === MOST_GOALS) continue;
+      const mark = s.marks.find(m => m.id === x.id && !s.goals.some(g => g.id === m.id));
+      s.goals.push({ id: mark ? mark.id : idOf(x), label: mark ? mark.label : label, ...(x.done === true && { done: true }) });
     }
     for (const x of list(raw.tail)) {
       const label = text(x && x.label), perYear = x && x.perYear;
@@ -108,6 +116,6 @@
   function clear() { try { localStorage.removeItem(KEY); } catch { /* storage is blocked, so there is nothing to clear */ } }
 
   root.LBW = root.LBW || {};
-  root.LBW.store = { KEY, LENGTHS, dobProblem, minYears, suggestYears, changeDob, blank, clean, load, save, clear, newId };
+  root.LBW.store = { KEY, LENGTHS, MOST_GOALS, dobProblem, minYears, suggestYears, changeDob, blank, clean, load, save, clear, newId };
   if (typeof module !== 'undefined') module.exports = root.LBW.store;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,6 +1,6 @@
 # Life by the Week
 
-Your life as a grid of weeks. Six short questions fill in the first version, then you can colour in more stages, mark milestones, plans and world events, and save it as a PNG.
+Your life as a grid of weeks. Six short questions fill in the first version, then you can colour in more stages, mark milestones, plans and world events, list what matters most, count the weekends left with your kids, and save it as a PNG. Where two stages overlap, like work and raising kids, each square is split between them.
 
 **Try it:** https://databerryau.github.io/life-by-the-week/
 
@@ -9,7 +9,7 @@ Your life as a grid of weeks. Six short questions fill in the first version, the
 Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html) by Tim Urban.
 
 - No build step and no dependencies. Open `index.html`, or serve the folder.
-- Everything is kept in the browser's local storage. Nothing is sent anywhere.
+- Private. What you enter is kept in your own browser's local storage. Nothing is sent, collected or tracked.
 - Each row starts on a birthday and has 52 squares. The last square of a row covers the extra day or two, so the weeks lived total (days ÷ 7) runs slightly ahead of the number of filled squares.
 - On a phone, the week you tap and the menu stay at the bottom of the screen. From 1000px wide, the grid and the panels sit side by side.
 

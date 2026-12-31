@@ -15,14 +15,16 @@ const { dates: D, presets: P, draw: G, store: S } = LBW;
 const ADDRESS = ['databerryau.github.io', '/life-by-the-week'];
 const at = s => { const [y, m, d] = s.split('-').map(Number); return { y, ...(m && { m }), ...(d && { d }) }; };
 const stage = ([label, colour, start, end]) => ({ layer: 'life', label, colour, start: at(start), end: end ? at(end) : null });
-const mark = ([label, date]) => ({ label, date: at(date) });
+const mark = ([label, date], i) => ({ id: 'm' + i, label, date: at(date) });
+// A goal named the same as one of the milestones shares its date.
+const goal = (label, i, marks) => ({ id: marks.some(m => m[0] === label) ? 'm' + marks.findIndex(m => m[0] === label) : 'g' + i, label });
 // Deaths and disasters stay off these, because they're made to be shared.
 const LEAVE_OFF = ['Harold Holt disappears', 'West Gate Bridge collapse', 'Cyclone Tracy', 'Granville rail disaster', 'Ash Wednesday fires',
   'Newcastle earthquake', 'Port Arthur', 'Thredbo landslide', 'Longford gas explosion', 'Bali bombings', 'Beaconsfield mine collapse',
   'Black Saturday', 'Cyclone Yasi', 'Black Summer fires', 'Bondi Beach shooting'];
 const hidden = Object.fromEntries(LBW.PACKS.flatMap(p => p.events).filter(e => LEAVE_OFF.includes(e.label) || / dies$/.test(e.label)).map(e => [e.id, true]));
-const life = (name, dob, packs, stages, marks, tail) => S.clean({
-  v: 1, name, dob: at(dob), years: 90, layer: 'life', packs, hidden, stages: stages.map(stage), marks: marks.map(mark), tail
+const life = (name, dob, packs, stages, marks, tail, goals = []) => S.clean({
+  v: 1, name, dob: at(dob), years: 90, layer: 'life', packs, hidden, stages: stages.map(stage), marks: marks.map(mark), tail, goals: goals.map((g, i) => goal(g, i, marks))
 });
 const LIVES = {
   ruby: life('Ruby', '2026-06-12', {}, [
@@ -36,16 +38,18 @@ const LIVES = {
     ['Nursing in Hobart', 4, '2024-10', '2028-01'], ['Midwifery', 7, '2028-02', '2060-06']
   ], [['Got my licence', '2015-09'], ['Graduated', '2018-12'], ['Moved to Dublin', '2022-09-03'], ['Ran a marathon', '2025-10-12'],
     ['Walk the Overland Track', '2027-02'], ['Turn 30', '2027-08-23']],
-  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 20 }, { label: 'Visits with Dad', perYear: 4, born: 1964, until: 90 }]),
+  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 20 }, { label: 'Visits with Dad', perYear: 4, born: 1964, until: 90 }],
+  ['Become a midwife', 'Walk the Overland Track', 'Live near Dad again']),
 
   sam: S.clean({ ...P.EXAMPLE, hidden }),
 
   frank: life('Frank', '1955-03-08', { au: true }, [
     ['Early childhood', 0, '1955-03-08', '1960-01'], ['Primary school', 1, '1960-02', '1967-01'], ['High school', 2, '1967-02', '1972-11'],
-    ['Teachers college', 3, '1973-02', '1975-11'], ['Teaching', 6, '1976-02', '2015-12'], ['Retirement', 5, '2016-01', '2045-03']
+    ['Teachers college', 3, '1973-02', '1975-11'], ['Teaching', 6, '1976-02', '2015-12'], ['Raising kids', 4, '1982-04', '2003-12'], ['Retirement', 5, '2016-01', '2045-03']
   ], [['Met Joan', '1977-06'], ['Married', '1979-10-13'], ['Daughter born', '1982-04'], ['Son born', '1985-08'], ['First grandchild', '2012-05'],
     ['Caravan trip around Australia', '2017-05'], ['New knee', '2021-07'], ['Golden wedding anniversary', '2029-10-13']],
-  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 15 }, { label: 'Sunday lunches with the kids', perYear: 24 }])
+  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 15 }, { label: 'Sunday lunches with the kids', perYear: 24 }],
+  ['Golden wedding anniversary', 'Teach the grandkids to fish', 'Write down the family stories'])
 };
 
 const ink = '#15171A', soft = '#4C535B', font = (weight, size) => `${weight} ${size}px "Barlow Condensed"`;

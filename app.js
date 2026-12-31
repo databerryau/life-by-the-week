@@ -15,7 +15,7 @@
   let atPanel = false;   // whether the middle of the screen is over the panel rather than the grid
   let tab = 'stages';
   let warned = false;    // said once that this browser won't store anything
-  const picture = { kind: 'poster', labels: true };
+  const picture = { kind: 'poster', labels: true, goals: true };
 
   // ---- Saving and redrawing ----
   function commit(msg, undo) {
@@ -108,7 +108,7 @@
       return;
     }
     const [a, b] = D.weekRange(state.dob, index), stage = model.fill[index], date = D.fromDay(a);
-    const found = [stage && stage.label, ...(model.marks.get(index) || []).map(k => k.text + (k.date && !k.date.d ? ` (some time in ${D.format(k.date)})` : ''))].filter(Boolean);
+    const found = [model.under[index] && model.under[index].label, stage && stage.label, ...(model.marks.get(index) || []).map(k => k.text + (k.date && !k.date.d ? ` (some time in ${D.format(k.date)})` : ''))].filter(Boolean);
     $('week').replaceChildren(...[
       h('strong', null, `Age ${Math.floor(index / 52)}, week ${index % 52 + 1}`),
       h('p', null, D.formatRange(a, b) + (index === model.current ? ' (this week)' : '')),
@@ -224,9 +224,31 @@
       state.layer = stage.layer;
       upsert(state.stages, stage);
       const clash = G.overlapping(G.buildModel(state, now), stage.id)[0];
-      commit(clash ? `“${label}” overlaps “${clash}”, so whichever started later shows on top. Use another layer to see both.` : added(item, label));
+      commit(!clash ? added(item, label) : state.split === false ? `“${label}” overlaps “${clash}”, so whichever started later shows on top.` : `“${label}” overlaps “${clash}”, so they share those squares.`);
       pointTo(D.resolve(stage.start, 'start'));
     }, { focus: !from.label ? name : !from.start && start.first });
+  }
+  // A dated goal is also a milestone with the same id, so its name has to match in both lists.
+  function setMark(id, label, date) {
+    upsert(state.marks, { id, label, date });
+    const goal = state.goals.find(g => g.id === id);
+    if (goal) goal.label = label;
+  }
+  function editGoal(item) {
+    const mark = item && state.marks.find(m => m.id === item.id), name = textInput(item && item.label), when = dateFields(mark && mark.date);
+    open(item ? 'Edit what matters' : 'What matters to you?', [
+      field('Name', name), group('When (optional)', when.el), h('p', { class: 'small hint' }, 'Just a year is fine. Anything with a date shows on your grid too.')
+    ], item ? 'Save changes' : 'Add to my list', () => {
+      const label = name.value.trim(), id = item ? item.id : S.newId();
+      if (!label) return needsName(name);
+      if (state.goals.length >= S.MOST_GOALS && !state.goals.some(g => g.id === id)) return 'Five is the most. Take one off to add another.';
+      const d = when.empty() ? { value: null } : when.read(); if (d.error) return d.error;
+      const day = d.value && G.markDay(d.value, state.dob), off = d.value && offGrid(day); if (off) return fault(when.first, off);
+      upsert(state.goals, { ...item, id, label });
+      if (d.value) setMark(id, label, d.value); else state.marks = state.marks.filter(m => m.id !== id);
+      commit(added(item, label));
+      if (d.value) pointTo(day);
+    }, { focus: !item && name, extra: item && btn('Take off my list', () => { dialog.close(); remove('goals', item); }, 'plain') });
   }
   function editMark(item, seed = {}) {
     const from = item || { label: '', ...seed }, name = textInput(from.label), when = dateFields(from.date);
@@ -237,7 +259,7 @@
       if (!label) return needsName(name);
       const d = when.read(); if (d.error) return d.error;
       const day = G.markDay(d.value, state.dob), off = offGrid(day); if (off) return fault(when.first, off);
-      upsert(state.marks, { id: item ? item.id : S.newId(), label, date: d.value });
+      setMark(item ? item.id : S.newId(), label, d.value);
       commit(added(item, label));
       pointTo(day);
     }, { focus: !from.label ? name : !from.date && when.first });
@@ -250,7 +272,8 @@
     const born = numberInput(from.born), until = numberInput(from.until || 90, 3);
     const person = h('div', { hidden: !shared.checked }, field('Year they were born', born), field('Count until they turn', until));
     open(item ? 'Edit count' : 'Count what’s left', [
-      field('What', name), field('Times a year', per), h('label', { class: 'check field' }, shared, h('span', null, 'This is time with someone else')), person
+      field('What', name), field('Times a year', per), h('label', { class: 'check field' }, shared, h('span', null, 'This is time with someone else')), person,
+      !item && from.until < 30 && h('p', { class: 'small hint' }, 'Got more than one child? Add a count for each, with their name in it.')
     ], item ? 'Save changes' : 'Add count', () => {
       const label = name.value.trim(), n = Number(per.value.replace(',', '.'));
       if (!label) return needsName(name);
@@ -282,8 +305,11 @@
   }
   function remove(key, item) {
     const i = state[key].findIndex(x => x.id === item.id);
+    if (i < 0) return; // already removed in another tab
     state[key].splice(i, 1); latest = -1;
-    commit(`${item.label} removed`, () => { state[key].splice(i, 0, item); commit(); panel.focus({ preventScroll: true }); });
+    // Something with a date can be on the list and the grid. Removing it from one leaves it on the other.
+    const [other, left] = { goals: ['marks', 'is off your list. It’s still on your grid.'], marks: ['goals', 'is off your grid. It’s still on your list.'] }[key] || [];
+    commit(other && state[other].some(x => x.id === item.id) ? `${item.label} ${left}` : `${item.label} removed`, () => { state[key].splice(i, 0, item); commit(); panel.focus({ preventScroll: true }); });
     panel.focus({ preventScroll: true });
   }
 
@@ -301,17 +327,45 @@
   const short = n => G.num(Math.round(n * 100) / 100);
   const often = n => n === 1 ? 'Once a year' : n < 1 ? `Once every ${short(1 / n)} years` : `${short(n)} times a year`;
 
+  function goalList() {
+    const full = state.goals.length >= S.MOST_GOALS, plans = state.marks.filter(m => G.markDay(m.date, state.dob) > now && !state.goals.some(g => g.id === m.id));
+    const change = (msg, id) => { commit(msg); ($(id) || panel).focus({ preventScroll: true }); };
+    return [
+      h('h2', null, 'What matters most'), h('p', null, 'Up to five things you really want to do, most important first.'),
+      state.goals.length > 0 && h('ol', { class: 'items goals' }, state.goals.map((g, i) => h('li', { class: g.done && 'done' },
+        h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'done-' + g.id, checked: !!g.done, 'aria-label': `${g.label}, done`, onchange(ev) {
+          if (ev.target.checked) g.done = true; else delete g.done;
+          change('', 'done-' + g.id);
+        } })),
+        h('div', { class: 'what' }, h('strong', null, `${i + 1}. ${g.label}`), h('span', null, model.goals[i].detail)),
+        i > 0 && h('button', { type: 'button', class: 'up', id: 'up-' + g.id, 'aria-label': `Move ${g.label} up to number ${i}`, title: 'Move up', onclick() {
+          state.goals.splice(i - 1, 2, g, state.goals[i - 1]);
+          change('', (i > 1 ? 'up-' : 'edit-') + g.id);
+        } }, '↑'),
+        h('button', { type: 'button', class: 'plain', id: 'edit-' + g.id, 'aria-label': 'Edit ' + g.label, onclick: () => editGoal(g) }, 'Edit')))),
+      full ? h('p', { class: 'small hint' }, 'Five is the most. To take one off, tap Edit.') : [
+        plans.length > 0 && h('h3', null, 'Choose from your plans'),
+        plans.length > 0 && chips(plans, m => { state.goals.push({ id: m.id, label: m.label }); change(`${m.label} is on your list`, 'done-' + m.id); }),
+        own(plans.length ? 'Add something else' : 'Add to my list', () => editGoal(null))
+      ]
+    ].flat();
+  }
+
   const panels = {
     stages() {
       const layer = P.LAYERS.find(l => l.id === state.layer), mine = state.stages.filter(s => s.layer === layer.id);
       return [
-        h('h2', null, `${layer.name} stages`), h('p', null, 'Things that overlap, like a job and a home, go in different layers.'),
+        h('h2', null, `${layer.name} stages`), h('p', null, 'Things that overlap, like a job and a home, can go in different layers or share squares in the same one.'),
         layerPicker(),
         model.stages.length > 0 && h('ul', { class: 'items' }, model.stages.map(m => {
           const s = mine.find(x => x.id === m.id), from = D.format(s.start);
           const span = s.end ? `${from} to ${D.format(s.end)}` : m.a > now ? `${from} onwards` : `${from} to now`;
           return row(s, 'stages', editStage, `${span}, ${plural(m.weeks, 'week')}`, h('span', { class: 'swatch', style: `background:${m.colour}` }));
         })),
+        model.overlap && h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'split', checked: state.split !== false, onchange(ev) {
+          if (ev.target.checked) delete state.split; else state.split = false;
+          commit(); $('split').focus({ preventScroll: true });
+        } }), h('span', null, 'Split squares where stages overlap')),
         h('h3', null, 'Add from the list'),
         chips(layer.id === 'life' ? unused(layer.presets, mine) : layer.presets, p => editStage(null, { label: p.label, ...(p.guess && p.guess(state.dob)) })),
         own('Enter your own stage', () => editStage(null))
@@ -320,9 +374,11 @@
     marks() {
       const when = m => G.markDay(m.date, state.dob), sorted = state.marks.slice().sort((a, b) => when(a) - when(b));
       const pick = p => editMark(null, { label: p.label, date: p.guess && p.guess(state.dob, D.fromDay(now)) });
+      const done = m => state.goals.some(g => g.id === m.id && g.done);
       return [
-        h('h2', null, 'Milestones and plans'),
-        sorted.length > 0 && h('ul', { class: 'items' }, sorted.map(m => row(m, 'marks', editMark, D.format(m.date) + (when(m) > now ? ', planned' : '')))),
+        ...goalList(),
+        h('h2', { class: 'next' }, 'Milestones and plans'),
+        sorted.length > 0 && h('ul', { class: 'items' }, sorted.map(m => row(m, 'marks', editMark, D.format(m.date) + (done(m) ? ', done' : when(m) > now ? ', planned' : '')))),
         h('h3', null, 'Looking back'), chips(P.MILESTONES, pick),
         h('h3', null, 'Looking ahead'), chips(P.PLANS, pick),
         own('Enter your own milestone', () => editMark(null))
@@ -372,7 +428,9 @@
         h('h2', null, 'Save a picture'), layerPicker(),
         h('div', { class: 'field' }, kind('poster', 'Poster, prints up to A2'), kind('share', 'Sharing image, 4:5'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'labels', checked: picture.labels,
-            onchange(ev) { picture.labels = ev.target.checked; refresh('labels'); } }), h('span', null, 'Include names and labels'))),
+            onchange(ev) { picture.labels = ev.target.checked; refresh('labels'); } }), h('span', null, 'Include names and labels')),
+          picture.kind === 'poster' && picture.labels && state.goals.length > 0 && h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'with-goals', checked: picture.goals,
+            onchange(ev) { picture.goals = ev.target.checked; refresh('with-goals'); } }), h('span', null, 'Include the What matters most list at the bottom'))),
         preview, h('div', { class: 'actions' }, pictureButtons()),
         h('h3', null, 'Backup'),
         h('p', null, 'Your grid lives in this browser only. Safari can clear it if you don’t visit for a week. A backup file keeps it safe, and moves it to another device.'),
@@ -411,7 +469,7 @@
   });
 
   // ---- Files ----
-  const drawPicture = width => (picture.kind === 'poster' ? G.drawPoster : G.drawShare)(model, { priv: !picture.labels, width });
+  const drawPicture = width => (picture.kind === 'poster' ? G.drawPoster : G.drawShare)(model, { priv: !picture.labels, goals: picture.goals, width });
   const fileName = (what, type) => `life-by-the-week-${what}-${D.toIso(now)}.${type}`;
   const canSend = files => TOUCH.matches && !!navigator.canShare && navigator.canShare({ files });
   // `send` opens the phone's share sheet where there is one. Otherwise it's a download.
@@ -445,7 +503,7 @@
     let next = null;
     try { if (file.size < 2e6) next = S.clean(JSON.parse(await file.text())); } catch { /* not JSON, so next stays null */ }
     if (!next) return toast('That isn’t a Life by the Week backup.');
-    open('Load this backup?', h('p', { class: 'field' }, `It has ${plural(next.stages.length, 'stage')} and ${plural(next.marks.length, 'milestone')}. It replaces what’s here now.`),
+    open('Load this backup?', h('p', { class: 'field' }, `It has ${plural(next.stages.length, 'stage')} and ${plural(next.marks.length, 'milestone')}${next.goals.length ? `, with ${plural(next.goals.length, 'thing')} on the What matters most list` : ''}. It replaces what’s here now.`),
       'Load backup', () => replaceState(next, 'Backup loaded'), { risky: true });
   });
   const reset = () => open('Reset everything?',
@@ -466,7 +524,15 @@
   WIDE.addEventListener('change', draw);
   // A tab left open overnight, or changed in another tab, catches up when it's looked at again.
   const reread = () => { state = S.load(); selected = latest = -1; step = -1; render(); };
-  addEventListener('storage', ev => { if (ev.key === null || ev.key === S.KEY) reread(); });
+  addEventListener('storage', ev => {
+    if (ev.key !== null && ev.key !== S.KEY) return;
+    const { goals, dob } = state;
+    reread();
+    // A tab still running the version before goals saves without them, so put them back.
+    if (goals.length && state.dob && D.birthday(state.dob, 0) === D.birthday(dob, 0) && !('goals' in JSON.parse(stored()))) {
+      state.goals = goals; state = S.clean(state); commit();
+    }
+  });
   // The Back button can bring this page back whole. Rereading then would lose half-typed answers, so only do it if the saved copy has changed.
   const stored = () => { try { return localStorage.getItem(S.KEY); } catch { return null; } };
   let left;
