@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life by the Week</title>
+<meta name="claude:search" content="A life calendar that shows a whole life as a grid of weeks, one square per week and one row per year. Enter a birth date, colour in life stages, mark milestones, plans and world events, count what is left, then save it as a poster PNG or sharing image. Six short questions fill in the first version. White page with bright squares, similar to the life in weeks chart from Wait But Why.">
+<meta name="description" content="See your whole life as a grid of weeks. Mark your stages, milestones and plans, then save it as a poster.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23FFC800' d='M0 0h16v16H0z'/><path fill='%2315171A' d='M2 2h3v3H2zM6.500 2h3v3h-3zM11 2h3v3h-3zM2 6.500h3v3H2zM6.500 6.500h3v3h-3z'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Life by the Week</h1>
+  <button type="button" class="plain" id="setup-open" hidden>Birth date and length</button>
+</header>
+
+<main>
+  <section class="survey" id="survey" aria-label="A few questions" hidden></section>
+
+  <section class="sheet" aria-label="Your grid">
+    <div id="numbers" class="numbers" hidden>
+      <p class="big" id="lived"></p>
+      <p class="beside"><strong id="lived-label"></strong><span id="to-go"></span></p>
+    </div>
+    <p id="example-note" class="note" hidden>This is Sam, who is made up. <button type="button" class="plain" id="example-end">Start my own</button></p>
+
+    <div id="layers" class="layers" role="group" aria-label="Which layer to show" hidden></div>
+    <canvas id="grid" tabindex="0" role="application" aria-label="Grid of weeks. Use the arrow keys to move between weeks." aria-describedby="readout"></canvas>
+    <div id="readout" class="readout" aria-live="polite" hidden></div>
+  </section>
+
+  <section class="rail" id="rail" aria-label="Add to your grid" hidden>
+    <div class="tabs" role="tablist" aria-label="What to edit">
+      <button type="button" role="tab" id="tab-stages" aria-controls="panel">Stages</button>
+      <button type="button" role="tab" id="tab-marks" aria-controls="panel">Milestones</button>
+      <button type="button" role="tab" id="tab-events" aria-controls="panel">Events</button>
+      <button type="button" role="tab" id="tab-tail" aria-controls="panel">What’s left</button>
+      <button type="button" role="tab" id="tab-save" aria-controls="panel">Save</button>
+    </div>
+    <div id="panel" class="panel" role="tabpanel" tabindex="-1"></div>
+  </section>
+</main>
+
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<p id="toast" class="toast" role="status"></p>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<script src="events.js"></script>
+<script src="dates.js"></script>
+<script src="presets.js"></script>
+<script src="draw.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

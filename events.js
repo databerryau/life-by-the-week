@@ -1,0 +1,172 @@
+// Ready-made events: [date, label, Wikipedia article used to check the date].
+// tools/check-events.cjs re-checks every date against its article.
+(function (root) {
+  const PACKS = [
+    {
+      id: 'au', name: 'Australia', events: [
+        ['1966-02-14', 'Decimal currency', 'Australian dollar'],
+        ['1967-05-27', '1967 referendum', '1967 Australian referendum (Aboriginals)'],
+        ['1967-12-17', 'Harold Holt disappears', 'Disappearance of Harold Holt'],
+        ['1970-10-15', 'West Gate Bridge collapse', 'West Gate Bridge'],
+        ['1972-12-02', 'Whitlam elected', '1972 Australian federal election'],
+        ['1973-10-20', 'Sydney Opera House opens', 'Sydney Opera House'],
+        ['1974-12-25', 'Cyclone Tracy', 'Cyclone Tracy'],
+        ['1975-03-01', 'Colour TV begins', 'Television in Australia'],
+        ['1975-11-11', 'The Dismissal', '1975 Australian constitutional crisis'],
+        ['1977-01-18', 'Granville rail disaster', 'Granville rail disaster'],
+        ['1983-02-16', 'Ash Wednesday fires', 'Ash Wednesday bushfires'],
+        ['1983-03-05', 'Hawke elected', '1983 Australian federal election'],
+        ['1984-02-01', 'Medicare begins', 'Medicare (Australia)'],
+        ['1988-01-26', 'Bicentenary', 'Australian Bicentenary'],
+        ['1988-04-30', 'Expo 88 opens', 'World Expo 88'],
+        ['1989-12-28', 'Newcastle earthquake', '1989 Newcastle earthquake'],
+        ['1992-06-03', 'Mabo decision', 'Mabo v Queensland (No 2)'],
+        ['1992-12-10', 'Redfern speech', 'Redfern Park Speech'],
+        ['1996-03-02', 'Howard elected', '1996 Australian federal election'],
+        ['1996-04-28', 'Port Arthur', 'Port Arthur massacre (Australia)'],
+        ['1997-07-30', 'Thredbo landslide', '1997 Thredbo landslide'],
+        ['1998-09-25', 'Longford gas explosion', '1998 Esso Longford gas explosion'],
+        ['1999-11-06', 'Republic referendum', '1999 Australian republic referendum'],
+        ['2000-07-01', 'GST begins', 'Goods and services tax (Australia)'],
+        ['2002-10-12', 'Bali bombings', '2002 Bali bombings'],
+        ['2006-04-25', 'Beaconsfield mine collapse', 'Beaconsfield Mine collapse'],
+        ['2007-11-24', 'Rudd elected', '2007 Australian federal election'],
+        ['2008-02-13', 'The Apology', "Apology to Australia's Indigenous peoples"],
+        ['2009-02-07', 'Black Saturday', 'Black Saturday bushfires'],
+        ['2010-06-24', 'Gillard becomes PM', 'Julia Gillard'],
+        ['2011-02-03', 'Cyclone Yasi', 'Cyclone Yasi'],
+        ['2013-09-07', 'Abbott elected', '2013 Australian federal election'],
+        ['2017-11-15', 'Marriage equality vote', 'Australian Marriage Law Postal Survey'],
+        ['2019-10-26', 'Uluru climb closes', 'Uluru'],
+        ['2019-12-31', 'Black Summer fires', '2019–20 Australian bushfire season'],
+        ['2020-07-08', 'Melbourne\u2019s long lockdown', 'COVID-19 pandemic in Victoria'],
+        ['2021-10-21', 'Melbourne\u2019s last lockdown ends', 'COVID-19 pandemic in Victoria'],
+        ['2022-05-21', 'Albanese elected', '2022 Australian federal election'],
+        ['2023-10-14', 'Voice referendum', '2023 Australian Indigenous Voice referendum'],
+        ['2025-12-10', 'Under-16s social media ban', 'Online Safety Amendment (Social Media Minimum Age) Act 2024'],
+        ['2025-12-14', 'Bondi Beach shooting', '2025 Bondi Beach shooting']
+      ]
+    },
+    {
+      id: 'world', name: 'World', events: [
+        ['1961-08-13', 'Berlin Wall goes up', 'Berlin Wall'],
+        ['1962-10-16', 'Cuban Missile Crisis', 'Cuban Missile Crisis'],
+        ['1963-11-22', 'JFK assassinated', 'Assassination of John F. Kennedy'],
+        ['1968-04-04', 'Martin Luther King Jr killed', 'Assassination of Martin Luther King Jr.'],
+        ['1969-07-20', 'Moon landing', 'Apollo 11'],
+        ['1974-08-09', 'Nixon resigns', 'Richard Nixon'],
+        ['1975-04-30', 'Fall of Saigon', 'Fall of Saigon'],
+        ['1981-07-29', 'Charles and Diana marry', 'Wedding of Prince Charles and Lady Diana Spencer'],
+        ['1986-01-28', 'Challenger disaster', 'Space Shuttle Challenger disaster'],
+        ['1986-04-26', 'Chernobyl', 'Chernobyl disaster'],
+        ['1989-06-04', 'Tiananmen Square', '1989 Tiananmen Square protests and massacre'],
+        ['1989-11-09', 'Berlin Wall falls', 'Fall of the Berlin Wall'],
+        ['1990-02-11', 'Mandela walks free', 'Nelson Mandela'],
+        ['1991-01-17', 'Gulf War air campaign', 'Gulf War'],
+        ['1991-12-26', 'Soviet Union ends', 'Dissolution of the Soviet Union'],
+        ['1994-04-27', 'South Africa votes', '1994 South African general election'],
+        ['1997-07-01', 'Hong Kong handover', 'Handover of Hong Kong'],
+        ['1997-08-31', 'Princess Diana dies', 'Death of Diana, Princess of Wales'],
+        ['1998-04-10', 'Good Friday Agreement', 'Good Friday Agreement'],
+        ['2001-09-11', 'September 11', 'September 11 attacks'],
+        ['2003-03-20', 'Iraq invaded', '2003 invasion of Iraq'],
+        ['2004-12-26', 'Boxing Day tsunami', '2004 Indian Ocean earthquake and tsunami'],
+        ['2008-09-15', 'Lehman Brothers collapses', 'Bankruptcy of Lehman Brothers'],
+        ['2008-11-04', 'Obama elected', '2008 United States presidential election'],
+        ['2011-03-11', 'Japan earthquake and tsunami', '2011 Tōhoku earthquake and tsunami'],
+        ['2015-12-12', 'Paris Agreement', 'Paris Agreement'],
+        ['2016-06-23', 'Brexit vote', '2016 United Kingdom European Union membership referendum'],
+        ['2016-11-08', 'Trump elected', '2016 United States presidential election'],
+        ['2018-07-10', 'Thai cave rescue', 'Tham Luang cave rescue'],
+        ['2019-04-15', 'Notre-Dame fire', 'Notre-Dame fire'],
+        ['2020-03-11', 'Pandemic declared', 'COVID-19 pandemic'],
+        ['2022-02-24', 'Ukraine invaded', 'Russian invasion of Ukraine'],
+        ['2022-09-08', 'Queen Elizabeth II dies', 'Death and state funeral of Elizabeth II'],
+        ['2023-10-07', 'October 7 attacks', 'October 7 attacks'],
+        ['2024-11-05', 'Trump re-elected', '2024 United States presidential election'],
+        ['2025-04-21', 'Pope Francis dies', 'Pope Francis'],
+        ['2026-04-01', 'Artemis II launches', 'Artemis II']
+      ]
+    },
+    {
+      id: 'sport', name: 'Sport', events: [
+        ['1956-11-22', 'Melbourne Olympics open', '1956 Summer Olympics'],
+        ['1970-09-26', 'Carlton\u2019s 44-point comeback', '1970 VFL grand final'],
+        ['1977-03-12', 'Centenary Test', 'Centenary Test'],
+        ['1981-02-01', 'Underarm ball', 'Underarm bowling incident of 1981'],
+        ['1983-09-26', 'Australia II wins America\u2019s Cup', '1983 America\'s Cup'],
+        ['1989-09-30', 'Hawthorn v Geelong classic', '1989 VFL grand final'],
+        ['1993-06-04', 'Warne\u2019s ball of the century', 'Ball of the Century'],
+        ['1999-06-20', 'Cricket World Cup win', '1999 Cricket World Cup final'],
+        ['2000-09-15', 'Sydney Olympics open', '2000 Summer Olympics'],
+        ['2000-09-25', 'Cathy Freeman\u2019s 400 m', 'Athletics at the 2000 Summer Olympics – Women\'s 400 metres'],
+        ['2002-02-16', 'Bradbury\u2019s gold', 'Short-track speed skating at the 2002 Winter Olympics – Men\'s 1000 metres'],
+        ['2003-11-22', 'Wilkinson\u2019s drop goal', '2003 Rugby World Cup final'],
+        ['2005-09-24', 'Swans end 72-year wait', '2005 AFL Grand Final'],
+        ['2005-11-16', 'Socceroos beat Uruguay', '2006 FIFA World Cup qualification (CONMEBOL–OFC play-off)'],
+        ['2006-03-15', 'Melbourne Commonwealth Games', '2006 Commonwealth Games'],
+        ['2009-08-16', 'Bolt runs 9.58', 'Usain Bolt'],
+        ['2010-09-25', 'Drawn AFL Grand Final', '2010 AFL Grand Final'],
+        ['2011-07-24', 'Cadel Evans wins the Tour', '2011 Tour de France'],
+        ['2014-11-27', 'Phillip Hughes dies', 'Phillip Hughes'],
+        ['2015-03-29', 'Cricket World Cup at the MCG', '2015 Cricket World Cup final'],
+        ['2016-10-01', 'Bulldogs end 62-year wait', '2016 AFL Grand Final'],
+        ['2017-09-30', 'Tigers end 37-year wait', '2017 AFL Grand Final'],
+        ['2020-10-24', 'Grand Final at the Gabba', '2020 AFL Grand Final'],
+        ['2022-01-29', 'Ash Barty wins at home', '2022 Australian Open – Women\'s singles'],
+        ['2022-03-04', 'Shane Warne dies', 'Shane Warne'],
+        ['2023-08-12', 'Matildas\u2019 shootout win', '2023 FIFA Women\'s World Cup knockout stage'],
+        ['2024-07-26', 'Paris Olympics open', '2024 Summer Olympics'],
+        ['2026-07-19', 'World Cup final', '2026 FIFA World Cup final']
+      ]
+    },
+    {
+      id: 'culture', name: 'Tech, music and film', events: [
+        ['1964-06-12', 'The Beatles in Adelaide', 'The Beatles\' 1964 world tour'],
+        ['1967-05-26', 'Sgt. Pepper\u2019s', 'Sgt. Pepper\'s Lonely Hearts Club Band'],
+        ['1974-11-08', 'Countdown begins', 'Countdown (Australian TV program)'],
+        ['1977-05-25', 'Star Wars', 'Star Wars (film)'],
+        ['1980-07-25', 'Back in Black', 'Back in Black'],
+        ['1980-12-08', 'John Lennon killed', 'Murder of John Lennon'],
+        ['1984-01-24', 'First Macintosh', 'Macintosh 128K'],
+        ['1985-03-18', 'Neighbours begins', 'Neighbours'],
+        ['1985-07-13', 'Live Aid', 'Live Aid'],
+        ['1989-04-21', 'Game Boy', 'Game Boy'],
+        ['1991-09-24', 'Nevermind', 'Nevermind'],
+        ['1993-04-30', 'The web goes public', 'World Wide Web'],
+        ['1993-06-11', 'Jurassic Park', 'Jurassic Park (film)'],
+        ['1995-08-24', 'Windows 95', 'Windows 95'],
+        ['1995-11-22', 'Toy Story', 'Toy Story'],
+        ['1997-06-26', 'First Harry Potter book', 'Harry Potter and the Philosopher\'s Stone'],
+        ['1997-12-19', 'Titanic', 'Titanic (1997 film)'],
+        ['1998-09-04', 'Google founded', 'Google'],
+        ['1999-03-31', 'The Matrix', 'The Matrix'],
+        ['2001-10-23', 'First iPod', 'IPod'],
+        ['2001-12-19', 'Fellowship of the Ring', 'The Lord of the Rings: The Fellowship of the Ring'],
+        ['2004-02-04', 'Facebook starts', 'Facebook'],
+        ['2005-04-23', 'First YouTube video', 'Me at the zoo'],
+        ['2007-01-09', 'iPhone unveiled', 'IPhone (1st generation)'],
+        ['2009-06-25', 'Michael Jackson dies', 'Death of Michael Jackson'],
+        ['2009-12-18', 'Avatar', 'Avatar (2009 film)'],
+        ['2016-01-10', 'David Bowie dies', 'David Bowie'],
+        ['2016-07-06', 'Pokémon Go', 'Pokémon Go'],
+        ['2018-10-01', 'Bluey begins', 'Bluey (TV series)'],
+        ['2019-04-26', 'Avengers: Endgame', 'Avengers: Endgame'],
+        ['2022-11-30', 'ChatGPT', 'ChatGPT'],
+        ['2023-07-21', 'Barbenheimer', 'Barbenheimer'],
+        ['2024-02-16', 'Eras Tour at the MCG', 'The Eras Tour']
+      ]
+    }
+  ];
+
+  for (const p of PACKS) {
+    p.events = p.events.map(([date, label, source]) => ({
+      id: p.id + ':' + date + ':' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      date, label, source
+    }));
+  }
+
+  root.LBW = root.LBW || {};
+  root.LBW.PACKS = PACKS;
+  if (typeof module !== 'undefined') module.exports = PACKS;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
