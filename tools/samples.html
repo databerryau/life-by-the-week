@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Sample pictures</title>
+<link rel="stylesheet" href="../style.css">
+<p>Draws the pictures in <code>samples/</code>. Run <code>node tools/make-samples.cjs</code> to save them.</p>
+<div id="out"></div>
+<script src="../events.js"></script>
+<script src="../dates.js"></script>
+<script src="../presets.js"></script>
+<script src="../draw.js"></script>
+<script src="../store.js"></script>
+<script>
+// Everyone here is invented. Never put a real person's details in this file, because it's public.
+const { dates: D, presets: P, draw: G, store: S } = LBW;
+const ADDRESS = ['databerryau.github.io', '/life-by-the-week'];
+const at = s => { const [y, m, d] = s.split('-').map(Number); return { y, ...(m && { m }), ...(d && { d }) }; };
+const stage = ([label, colour, start, end]) => ({ layer: 'life', label, colour, start: at(start), end: end ? at(end) : null });
+const mark = ([label, date]) => ({ label, date: at(date) });
+// Deaths and disasters stay off these, because they're made to be shared.
+const LEAVE_OFF = ['Harold Holt disappears', 'West Gate Bridge collapse', 'Cyclone Tracy', 'Granville rail disaster', 'Ash Wednesday fires',
+  'Newcastle earthquake', 'Port Arthur', 'Thredbo landslide', 'Longford gas explosion', 'Bali bombings', 'Beaconsfield mine collapse',
+  'Black Saturday', 'Cyclone Yasi', 'Black Summer fires', 'Bondi Beach shooting'];
+const hidden = Object.fromEntries(LBW.PACKS.flatMap(p => p.events).filter(e => LEAVE_OFF.includes(e.label) || / dies$/.test(e.label)).map(e => [e.id, true]));
+const life = (name, dob, packs, stages, marks, tail) => S.clean({
+  v: 1, name, dob: at(dob), years: 90, layer: 'life', packs, hidden, stages: stages.map(stage), marks: marks.map(mark), tail
+});
+const LIVES = {
+  ruby: life('Ruby', '2026-06-12', {}, [
+    ['Early childhood', 0, '2026-06-12', '2032-01'], ['Primary school', 1, '2032-02', '2039-01'], ['High school', 2, '2039-02', '2044-11']
+  ], [['First swim', '2026-11-21'], ['Starts school', '2032-02'], ['Old enough to drive', '2044-06'], ['Turns 50', '2076-06-12']],
+  [{ label: 'Summers', perYear: 1 }, { label: 'Full moons', perYear: 12.37 }, { label: 'Birthday cakes', perYear: 1 }]),
+
+  priya: life('Priya', '1997-08-23', { culture: true }, [
+    ['Early childhood', 0, '1997-08-23', '2003-01'], ['Primary school', 1, '2003-02', '2010-01'], ['High school', 2, '2010-02', '2015-11'],
+    ['Nursing degree', 3, '2016-03', '2018-11'], ['Nursing in Perth', 6, '2019-02', '2022-06'], ['Nursing in Dublin', 5, '2022-09', '2024-08'],
+    ['Nursing in Hobart', 4, '2024-10', '2028-01'], ['Midwifery', 7, '2028-02', '2060-06']
+  ], [['Got my licence', '2015-09'], ['Graduated', '2018-12'], ['Moved to Dublin', '2022-09-03'], ['Ran a marathon', '2025-10-12'],
+    ['Walk the Overland Track', '2027-02'], ['Turn 30', '2027-08-23']],
+  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 20 }, { label: 'Visits with Dad', perYear: 4, born: 1964, until: 90 }]),
+
+  sam: S.clean({ ...P.EXAMPLE, hidden }),
+
+  frank: life('Frank', '1955-03-08', { au: true }, [
+    ['Early childhood', 0, '1955-03-08', '1960-01'], ['Primary school', 1, '1960-02', '1967-01'], ['High school', 2, '1967-02', '1972-11'],
+    ['Teachers college', 3, '1973-02', '1975-11'], ['Teaching', 6, '1976-02', '2015-12'], ['Retirement', 5, '2016-01', '2045-03']
+  ], [['Met Joan', '1977-06'], ['Married', '1979-10-13'], ['Daughter born', '1982-04'], ['Son born', '1985-08'], ['First grandchild', '2012-05'],
+    ['Caravan trip around Australia', '2017-05'], ['New knee', '2021-07'], ['Golden wedding anniversary', '2029-10-13']],
+  [{ label: 'Summers', perYear: 1 }, { label: 'Books', perYear: 15 }, { label: 'Sunday lunches with the kids', perYear: 24 }])
+};
+
+const ink = '#15171A', soft = '#4C535B', font = (weight, size) => `${weight} ${size}px "Barlow Condensed"`;
+const model = (s, today, extra) => G.buildModel({ ...s, ...extra }, today);
+
+// The sharing image has a clear space above its date, so the notice goes there.
+function share(s, today) {
+  const c = G.drawShare(model(s, today, { packs: {} }), { priv: false }), ctx = c.getContext('2d');
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.font = font(700, 46); ctx.fillStyle = ink; ctx.fillText('A made-up life. Make yours:', 110, 2370);
+  ctx.font = font(400, 46); ctx.fillStyle = soft; ADDRESS.forEach((line, i) => ctx.fillText(line, 110, 2426 + i * 52));
+  return c;
+}
+function poster(s, today) {
+  const c = G.drawPoster(model(s, today), { width: 1654 }), ctx = c.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = font(400, 24); ctx.fillStyle = soft;
+  ctx.fillText(`A made-up life. Make yours at ${ADDRESS.join('')}`, 827, 2300);
+  return c;
+}
+function together(today) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  c.width = 2400; c.height = 1350;
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 2400, 1350); ctx.textBaseline = 'alphabetic';
+  Object.values(LIVES).forEach((s, i) => {
+    const m = model(s, today, { packs: {} }), x = 72 + i * 572, grid = document.createElement('canvas');
+    G.drawScreen(grid, m, 555, 1, {});
+    ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.font = font(700, 50); ctx.fillText(s.name, x + 28, 110);
+    ctx.font = font(400, 118); ctx.fillText(G.num(m.lived), x + 26, 216);
+    const w = ctx.measureText(G.num(m.lived)).width;
+    ctx.font = font(400, 40); ctx.fillStyle = soft; ctx.fillText('weeks lived', x + 40 + w, 216);
+    ctx.drawImage(grid, x, 240);
+  });
+  ctx.font = font(400, 42); ctx.fillStyle = ink; ctx.fillText('Four made-up lives, one square a week. Colours are life stages, and the yellow square is now.', 100, 1290);
+  ctx.textAlign = 'right'; ctx.fillStyle = soft; ctx.fillText(ADDRESS.join(''), 2330, 1290);
+  return c;
+}
+
+const wanted = new URLSearchParams(location.search).get('date'), today = wanted ? D.toDay(...wanted.split('-').map(Number)) : D.today();
+Promise.all(['400 20px "Barlow Condensed"', '700 20px "Barlow Condensed"'].map(f => document.fonts.load(f))).then(() => {
+  const made = { 'four-lives': together(today) };
+  for (const [id, s] of Object.entries(LIVES)) { made[id + '-share'] = share(s, today); made[id + '-poster'] = poster(s, today); }
+  for (const [name, canvas] of Object.entries(made)) {
+    const img = document.createElement('img');
+    img.id = name; img.alt = name; img.src = canvas.toDataURL('image/png'); img.style.cssText = 'width:300px;margin:8px;border:1px solid #ddd';
+    document.getElementById('out').append(img);
+  }
+  document.title = 'done';
+});
+</script>

@@ -4,6 +4,8 @@ Your life as a grid of weeks. Six short questions fill in the first version, the
 
 **Try it:** https://databerryau.github.io/life-by-the-week/
 
+![Four made-up lives side by side, each drawn as a grid of coloured squares with one square per week](samples/four-lives.png)
+
 Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html) by Tim Urban.
 
 - No build step and no dependencies. Open `index.html`, or serve the folder.
@@ -23,6 +25,17 @@ Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html)
 | `survey.js` | The six opening questions |
 | `app.js` | The page itself: panels, dialogs, saving and loading |
 | `preview.png` | The picture shown when someone shares the link |
+
+## Samples
+
+The people in `samples/` are made up, so the pictures are fine to share. The ones ending in `-share` are 4:5 for social feeds, and `four-lives.png` is 16:9 for wider posts.
+
+| Ruby, 28 weeks | Priya, 29 | Sam, 40 | Frank, 71 |
+|---|---|---|---|
+| ![Ruby's sharing image](samples/ruby-share.png) | ![Priya's sharing image](samples/priya-share.png) | ![Sam's sharing image](samples/sam-share.png) | ![Frank's sharing image](samples/frank-share.png) |
+| [Poster](samples/ruby-poster.png) | [Poster](samples/priya-poster.png) | [Poster](samples/sam-poster.png) | [Poster](samples/frank-poster.png) |
+
+`node tools/make-samples.cjs 2026-12-31` draws them again as they stood on that date. It needs Edge or Chrome.
 
 ## Checks
 
