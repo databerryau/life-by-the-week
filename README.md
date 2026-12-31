@@ -31,7 +31,7 @@ The original idea is [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-we
 
 The people in `samples/` are made up, so the pictures are fine to share. The ones ending in `-share` are 4:5 for social feeds, and `four-lives.png` is 16:9 for wider posts.
 
-| Ruby, 28 weeks | Priya, 29 | Sam, 40 | Frank, 71 |
+| Ruby, 28 weeks | Priya, 29 | Sam, 48 | Frank, 71 |
 |---|---|---|---|
 | ![Ruby's sharing image](samples/ruby-share.png) | ![Priya's sharing image](samples/priya-share.png) | ![Sam's sharing image](samples/sam-share.png) | ![Frank's sharing image](samples/frank-share.png) |
 | [Poster](samples/ruby-poster.png) | [Poster](samples/priya-poster.png) | [Poster](samples/sam-poster.png) | [Poster](samples/frank-poster.png) |

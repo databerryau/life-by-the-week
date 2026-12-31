@@ -75,37 +75,37 @@
     PLANS: PLANS.map(pair),
     TAIL: TAIL.map(([label, perYear, person, until]) => ({ label, perYear, person: !!person, until })),
     EXAMPLE: {
-      v: 1, name: 'Sam', dob: { y: 1986, m: 9, d: 14 }, years: 90, layer: 'life', example: true,
+      v: 1, name: 'Sam', dob: { y: 1978, m: 3, d: 22 }, years: 90, layer: 'life', example: true,
       stages: [
-        ['life', 'Early childhood', 0, { y: 1986, m: 9, d: 14 }, { y: 1992, m: 1 }],
-        ['life', 'Primary school', 1, { y: 1992, m: 2 }, { y: 1999, m: 1 }],
-        ['life', 'High school', 2, { y: 1999, m: 2 }, { y: 2004, m: 11 }],
-        ['life', 'University', 3, { y: 2005, m: 3 }, { y: 2008, m: 11 }],
-        ['life', 'Working life', 6, { y: 2009, m: 2 }, { y: 2053, m: 9 }],
-        ['life', 'Retirement', 4, { y: 2053, m: 9 }, null],
-        ['work', 'Bakery on Saturdays', 5, { y: 2002, m: 11 }, { y: 2007, m: 2 }],
-        ['work', 'Graduate engineer', 0, { y: 2009, m: 2 }, { y: 2013, m: 6 }],
-        ['work', 'London contract', 4, { y: 2013, m: 9 }, { y: 2015, m: 8 }],
-        ['work', 'Rail project', 2, { y: 2016, m: 1 }, null],
-        ['home', 'Bendigo', 1, { y: 1986, m: 9, d: 14 }, { y: 2005, m: 2 }],
-        ['home', 'Brunswick share house', 3, { y: 2005, m: 2 }, { y: 2013, m: 8 }],
-        ['home', 'London', 4, { y: 2013, m: 9 }, { y: 2015, m: 8 }],
-        ['home', 'Preston', 2, { y: 2015, m: 9 }, null],
-        ['people', 'Together with Alex', 5, { y: 2011, m: 5 }, null],
-        ['people', 'Kids at home', 6, { y: 2018, m: 3 }, { y: 2039, m: 1 }]
+        ['life', 'Early childhood', 0, { y: 1978, m: 3, d: 22 }, { y: 1983, m: 1 }],
+        ['life', 'Primary school', 1, { y: 1983, m: 2 }, { y: 1990, m: 1 }],
+        ['life', 'High school', 2, { y: 1990, m: 2 }, { y: 1995, m: 11 }],
+        ['life', 'University', 3, { y: 1996, m: 3 }, { y: 1998, m: 11 }],
+        ['life', 'Working life', 6, { y: 1999, m: 2 }, { y: 2045, m: 3 }],
+        ['life', 'Raising kids', 5, { y: 2010, m: 6 }, { y: 2031, m: 11 }],
+        ['life', 'Retirement', 4, { y: 2045, m: 3 }, null],
+        ['work', 'Bakery on Saturdays', 5, { y: 1994, m: 5 }, { y: 1998, m: 2 }],
+        ['work', 'Graduate engineer', 0, { y: 1999, m: 2 }, { y: 2003, m: 6 }],
+        ['work', 'London contract', 4, { y: 2003, m: 9 }, { y: 2005, m: 8 }],
+        ['work', 'Rail project', 2, { y: 2006, m: 1 }, null],
+        ['home', 'Bendigo', 1, { y: 1978, m: 3, d: 22 }, { y: 1996, m: 2 }],
+        ['home', 'Brunswick share house', 3, { y: 1996, m: 2 }, { y: 2003, m: 8 }],
+        ['home', 'London', 4, { y: 2003, m: 9 }, { y: 2005, m: 8 }],
+        ['home', 'Preston', 2, { y: 2005, m: 9 }, null],
+        ['people', 'Together with Alex', 5, { y: 2002, m: 7 }, null]
       ].map(([layer, label, colour, start, end], i) => ({ id: 's' + i, layer, label, colour, start, end })),
       marks: [
-        ['Got my licence', { y: 2004, m: 10 }], ['Met Alex', { y: 2011, m: 5, d: 7 }],
-        ['Moved to London', { y: 2013, m: 9, d: 2 }], ['Married', { y: 2016, m: 11, d: 19 }],
-        ['Jo born', { y: 2018, m: 3, d: 21 }], ['Max born', { y: 2020, m: 8, d: 4 }],
-        ['Lap of Australia', { y: 2029, m: 5 }], ['Mortgage gone', { y: 2041, m: 6 }]
+        ['Got my licence', { y: 1996, m: 4 }], ['Met Alex', { y: 2002, m: 7, d: 6 }],
+        ['Moved to London', { y: 2003, m: 9, d: 2 }], ['Married', { y: 2007, m: 11, d: 17 }],
+        ['Jo born', { y: 2010, m: 6, d: 9 }], ['Max born', { y: 2013, m: 11, d: 25 }],
+        ['Lap of Australia', { y: 2029, m: 5 }], ['Mortgage gone', { y: 2036, m: 6 }]
       ].map(([label, date], i) => ({ id: 'm' + i, label, date })),
       goals: [{ id: 'm6', label: 'Lap of Australia' }, { id: 'g0', label: 'Write down Mum’s recipes' }, { id: 'g1', label: 'Teach Jo and Max to surf' }],
       packs: { au: true }, hidden: {},
       tail: [
         { id: 't0', label: 'Summers', perYear: 1 },
-        { id: 't1', label: 'Books', perYear: 12 },
-        { id: 't2', label: 'Visits with Mum', perYear: 15, born: 1957, until: 90 }
+        { id: 't1', label: 'Weekends with Max', perYear: 52, born: 2013, until: 18 },
+        { id: 't2', label: 'Visits with Mum', perYear: 15, born: 1950, until: 90 }
       ]
     }
   };

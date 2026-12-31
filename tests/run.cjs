@@ -3,7 +3,7 @@ const assert = require('assert');
 const D = require('../dates.js'), G = require('../draw.js'), S = require('../store.js'), P = require('../presets.js'), PACKS = require('../events.js'), Q = require('../survey.js');
 const tests = {
   'every day of a 110-year life lands in the week that contains it'() {
-    for (const dob of [{ y: 1986, m: 9, d: 14 }, { y: 1988, m: 2, d: 29 }, { y: 2000, m: 1, d: 1 }, { y: 1999, m: 12, d: 31 }]) {
+    for (const dob of [{ y: 1978, m: 3, d: 22 }, { y: 1988, m: 2, d: 29 }, { y: 2000, m: 1, d: 1 }, { y: 1999, m: 12, d: 31 }]) {
       const end = D.birthday(dob, 110);
       let last = -1;
       for (let day = D.birthday(dob, 0); day < end; day++) {
@@ -22,7 +22,7 @@ const tests = {
     assert.strictEqual(D.formatDay(D.resolve({ y: 2024 }, 'start')), '1 January 2024');
   },
   'stages: later start wins, ongoing stops today, open plans run to the end'() {
-    const now = D.toDay(2026, 12, 31), dob = { y: 1986, m: 9, d: 14 };
+    const now = D.toDay(2026, 12, 31), dob = { y: 1978, m: 3, d: 22 };
     const mk = (id, start, end) => ({ id, layer: 'life', label: id, colour: 0, start, end });
     const m = G.buildModel({ ...S.blank(), dob, stages: [mk('b', { y: 2010 }, null), mk('a', { y: 2000 }, { y: 2012 }), mk('c', { y: 2050 }, null)] }, now);
     assert.strictEqual(m.fill[D.weekIndex(dob, D.toDay(2011, 6, 1))].id, 'b');
@@ -39,8 +39,8 @@ const tests = {
     assert.strictEqual(m.toGo, 0); assert(m.current > m.total);
   },
   'what is left: stops at the earlier limit and never goes negative'() {
-    const now = D.toDay(2026, 12, 31), dob = { y: 1986, m: 9, d: 14 };
-    assert.strictEqual(G.tailCount({ perYear: 1 }, dob, 90, now), 49);
+    const now = D.toDay(2026, 12, 31), dob = { y: 1978, m: 3, d: 22 };
+    assert.strictEqual(G.tailCount({ perYear: 1 }, dob, 90, now), 41);
     assert.strictEqual(G.tailCount({ perYear: 12, born: 1957, until: 90 }, dob, 90, now), 245);
     assert.strictEqual(G.tailCount({ perYear: 12, born: 1930, until: 90 }, dob, 90, now), 0);
   },
@@ -63,7 +63,7 @@ const tests = {
     for (const step of [0, 7, '3', null]) assert.strictEqual(S.clean({ ...base, step }).step, undefined);
   },
   'every preset guess is a valid date in the right order'() {
-    for (const dob of [{ y: 1950, m: 1, d: 31 }, { y: 1986, m: 9, d: 14 }, { y: 2004, m: 2, d: 29 }]) {
+    for (const dob of [{ y: 1950, m: 1, d: 31 }, { y: 1978, m: 3, d: 22 }, { y: 2004, m: 2, d: 29 }]) {
       for (const l of P.LAYERS) for (const p of l.presets) if (p.guess) {
         const g = p.guess(dob); assert(D.isValid(g.start), p.label);
         if (g.end) { assert(D.isValid(g.end), p.label); assert(D.resolve(g.end, 'end') >= D.resolve(g.start, 'start'), p.label); }
@@ -110,7 +110,7 @@ const tests = {
     }
   },
   'correcting a birth date moves the guesses and keeps what was typed'() {
-    const old = { y: 1968, m: 3, d: 14 }, dob = { y: 1986, m: 9, d: 14 }, today = D.fromDay(D.today());
+    const old = { y: 1968, m: 3, d: 14 }, dob = { y: 1978, m: 3, d: 22 }, today = D.fromDay(D.today());
     const big = P.PLANS.find(p => p.label === 'Next big birthday'), school = Q.schooling(old);
     school[2] = { ...school[2], end: { y: 2004 } };
     const s = { ...S.blank(), dob: old, stages: [...school, { id: 'j', layer: 'work', label: 'Bakery', colour: 1, start: { y: 2002 }, end: null }],
@@ -150,7 +150,7 @@ const tests = {
     for (const [x, y] of [[20, 20], [24 + 52 * 6 + 1, 20], [40, 2], [40, G.rowY(L, 89) + 7]]) assert.strictEqual(G.hit(L, x, y, 90), -1);
   },
   'a fingertip near a milestone or this week picks it, and anywhere else picks the square underneath'() {
-    const dob = { y: 1986, m: 9, d: 14 }, L = { x: 24, y: 8, cell: 6 }, at = i => [L.x + (i % 52 + 0.5) * 6, G.rowY(L, Math.floor(i / 52)) + 3];
+    const dob = { y: 1978, m: 3, d: 22 }, L = { x: 24, y: 8, cell: 6 }, at = i => [L.x + (i % 52 + 0.5) * 6, G.rowY(L, Math.floor(i / 52)) + 3];
     const m = G.buildModel({ ...S.blank(), dob, marks: [{ id: 'a', label: 'x', date: { y: 2012, m: 4, d: 10 } }] }, D.toDay(2026, 12, 31)), [mark] = [...m.marks.keys()];
     const near = (i, dx, dy, reach = 10) => G.near(L, at(i)[0] + dx, at(i)[1] + dy, m, reach);
     assert.strictEqual(near(mark, 7, 7), mark); assert.strictEqual(near(m.current, -6, 5), m.current);
@@ -162,7 +162,7 @@ const tests = {
   },
   'long overlaps split the square, short ones and the off switch do not'() {
     const now = D.toDay(2026, 12, 31), st = (id, a, b) => ({ id, layer: 'life', label: id, colour: 0, start: { y: a }, end: b ? { y: b } : null });
-    const model = (stages, more) => G.buildModel({ ...S.blank(), dob: { y: 1986, m: 9, d: 14 }, stages, ...more }, now), at = y => D.weekIndex({ y: 1986, m: 9, d: 14 }, D.toDay(y, 7, 1));
+    const model = (stages, more) => G.buildModel({ ...S.blank(), dob: { y: 1978, m: 3, d: 22 }, stages, ...more }, now), at = y => D.weekIndex({ y: 1978, m: 3, d: 22 }, D.toDay(y, 7, 1));
     const names = (m, y) => [m.under[at(y)], m.fill[at(y)]].map(x => x && x.id);
     let m = model([st('work', 2009, 2050), st('kids', 2018, 2039)]);
     assert.deepStrictEqual([2012, 2025, 2045].map(y => names(m, y)), [[null, 'work'], ['work', 'kids'], [null, 'work']]); assert(m.overlap);
@@ -173,12 +173,12 @@ const tests = {
     const dob = { y: 1990, m: 1, d: 1 }; assert.strictEqual(S.clean({ v: 1, dob, split: false }).split, false); assert(!('split' in S.clean({ v: 1, dob, split: 'no' })));
   },
   'time with a child stops at the age given, and the poster says so'() {
-    const now = D.toDay(2026, 12, 31), dob = { y: 1986, m: 9, d: 14 }, tail = [{ id: 'a', label: 'Weekends with Jo', perYear: 52, born: 2018, until: 18 }, { id: 'b', label: 'Visits with Mum', perYear: 12, born: 1957, until: 90 }, { id: 'c', label: 'Summers', perYear: 1 }];
+    const now = D.toDay(2026, 12, 31), dob = { y: 1978, m: 3, d: 22 }, tail = [{ id: 'a', label: 'Weekends with Jo', perYear: 52, born: 2018, until: 18 }, { id: 'b', label: 'Visits with Mum', perYear: 12, born: 1957, until: 90 }, { id: 'c', label: 'Summers', perYear: 1 }];
     const m = G.buildModel({ ...S.blank(), dob, tail }, now); assert.deepStrictEqual(m.tail.map(t => t.caption), ['Weekends with Jo until 18', 'Visits with Mum left', 'Summers left']); assert.strictEqual(m.tail[0].count, 494);
     assert(P.TAIL.filter(t => t.until).every(t => t.person));
   },
   'milestones keep their date for the week details, and events say none'() {
-    const m = G.buildModel({ ...S.blank(), dob: { y: 1986, m: 9, d: 14 }, packs: { au: true }, marks: [{ id: 'a', label: 'x', date: { y: 2012 } }] }, D.toDay(2026, 12, 31)), all = [...m.marks.values()].flat();
+    const m = G.buildModel({ ...S.blank(), dob: { y: 1978, m: 3, d: 22 }, packs: { au: true }, marks: [{ id: 'a', label: 'x', date: { y: 2012 } }] }, D.toDay(2026, 12, 31)), all = [...m.marks.values()].flat();
     assert.deepStrictEqual(all.filter(k => k.date).map(k => [k.text, k.date]), [['x', { y: 2012 }]]); assert(all.length > 10);
   },
   'every script and the stylesheet carry the same version, so a browser never mixes old and new files'() {
@@ -186,7 +186,7 @@ const tests = {
     assert.strictEqual(files.length, 9); assert.strictEqual(new Set(files.map(f => (f.match(/\?v=(\d+)"$/) || [])[1])).size, 1); assert.match(files[0], /\?v=\d+"$/);
   },
   'what matters most: old backups load, dated goals follow their milestone, and there are never more than five'() {
-    const dob = { y: 1986, m: 9, d: 14 }, base = { v: 1, dob, marks: [{ id: 'lap', label: 'Lap of Australia', date: { y: 2029, m: 5 } }] };
+    const dob = { y: 1978, m: 3, d: 22 }, base = { v: 1, dob, marks: [{ id: 'lap', label: 'Lap of Australia', date: { y: 2029, m: 5 } }] };
     assert.deepStrictEqual(S.clean(base).goals, []);
     const s = S.clean({ ...base, goals: [{ id: 'lap', label: 'old name', done: true }, { id: 'lap', label: 'again' }, { label: 'Learn piano' }, null, { label: ' ' }, { id: 'x', label: 'a', done: 'yes' }, { label: 'b' }, { label: 'c' }] });
     assert.deepStrictEqual(s.goals.map(g => [g.label, g.done]), [['Lap of Australia', true], ['again', undefined], ['Learn piano', undefined], ['a', undefined], ['b', undefined]]);
@@ -194,7 +194,7 @@ const tests = {
     assert.deepStrictEqual(S.clean(JSON.parse(JSON.stringify(s))), s);
   },
   'what matters most: says how far away each one is'() {
-    const now = D.toDay(2026, 12, 31), dob = { y: 1986, m: 9, d: 14 }, say = (date, done) => G.buildModel({ ...S.blank(), dob, marks: date ? [{ id: 'a', label: 'x', date }] : [], goals: [{ id: 'a', label: 'x', done }] }, now).goals[0].detail;
+    const now = D.toDay(2026, 12, 31), dob = { y: 1978, m: 3, d: 22 }, say = (date, done) => G.buildModel({ ...S.blank(), dob, marks: date ? [{ id: 'a', label: 'x', date }] : [], goals: [{ id: 'a', label: 'x', done }] }, now).goals[0].detail;
     assert.strictEqual(say({ y: 2029, m: 5 }), 'May 2029, about 124 weeks away'); assert.strictEqual(say({ y: 2027, m: 1, d: 8 }), '8 January 2027, 1 week away');
     assert.strictEqual(say({ y: 2027, m: 1, d: 1 }), '1 January 2027'); assert.strictEqual(say({ y: 2020 }), '2020'); assert.strictEqual(say({ y: 2029 }, true), '2029, done');
     assert.strictEqual(say(null), ''); assert.strictEqual(say(null, true), 'Done');
