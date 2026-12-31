@@ -21,13 +21,24 @@
   const group = (label, el) => h('fieldset', { class: 'field' }, h('legend', null, label), el);
   const textInput = (value, maxlength = 60) => h('input', { maxlength: String(maxlength), autocomplete: 'off', value: value || '' });
   const numberInput = (value, maxlength = 4) => h('input', { inputmode: 'numeric', autocomplete: 'off', maxlength: String(maxlength), value: value == null ? '' : String(value) });
-  const markBad = input => { input.setAttribute('aria-invalid', 'true'); input.focus(); };
+  // Marks the box that needs fixing, moves to it, and passes the message on.
+  const fault = (input, msg) => { input.setAttribute('aria-invalid', 'true'); input.focus(); return msg; };
+  // Runs a form's checks and says whether it passed. A message goes right under the box it's about, so a phone keyboard doesn't hide it.
+  function check(form, error, test) {
+    form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+    const msg = test() || '', box = msg && form.querySelector('[aria-invalid]'), spot = box && box.closest('.option, .field');
+    if (spot) spot.after(error); else form.querySelector('.actions').before(error);
+    error.textContent = msg; error.hidden = !msg;
+    return !msg;
+  }
 
   let timer;
   function toast(msg, undo) {
     const box = document.getElementById('toast');
     const hide = () => box.classList.remove('on');
     box.replaceChildren(h('span', null, msg), ...(undo ? [btn('Undo', () => { hide(); undo(); })] : []));
+    // As a popover it can show over an open dialog. Older browsers skip this and still show it over the page.
+    if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }
     box.classList.add('on');
     clearTimeout(timer);
     timer = setTimeout(hide, undo ? 8000 : 3000 + msg.length * 40);
@@ -41,7 +52,7 @@
       D.MONTHS.map((name, i) => h('option', { value: String(i + 1) }, name)));
     m.value = v.m ? String(v.m) : '';
     if (whole) [[d, 'bday-day'], [m, 'bday-month'], [y, 'bday-year']].forEach(([el, hint]) => el.setAttribute('autocomplete', hint));
-    const bad = (input, error) => { markBad(input); return { error }; };
+    const bad = (input, error) => ({ error: fault(input, error) });
     return {
       el: h('div', { class: 'date' }, h('label', null, 'Day', d), h('label', null, 'Month', m), h('label', null, 'Year', y)),
       first: whole ? d : y,
@@ -63,5 +74,5 @@
     };
   }
 
-  root.LBW.ui = { h, btn, field, group, textInput, numberInput, markBad, toast, dateFields };
+  root.LBW.ui = { h, btn, field, group, textInput, numberInput, fault, check, toast, dateFields };
 })(globalThis);

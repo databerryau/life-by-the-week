@@ -54,14 +54,14 @@
       for (let i = from; i <= to; i++) m.fill[i] = s;
     }
 
-    const add = (day, text, kind) => {
+    const add = (day, text, kind, date) => {
       if (day < born || day > end) return;
       const index = at(day);
       if (!m.marks.has(index)) m.marks.set(index, []);
-      m.marks.get(index).push({ text, kind, day });
+      m.marks.get(index).push({ text, kind, day, date });
       m.labels.push({ index, day, text, kind, year: D.fromDay(day).y });
     };
-    for (const k of state.marks) add(markDay(k.date, dob), k.label, 'milestone');
+    for (const k of state.marks) add(markDay(k.date, dob), k.label, 'milestone', k.date);
     for (const p of PACKS) {
       if (!state.packs[p.id]) continue;
       for (const e of p.events) if (!state.hidden[e.id]) add(D.resolve(D.fromIso(e.date), 'mark'), e.label, 'event');
@@ -85,11 +85,19 @@
   function hit(L, px, py, years) {
     const c = Math.floor((px - L.x) / L.cell);
     if (c < 0 || c > 51) return -1;
-    for (let r = 0; r < years; r++) {
-      const y = rowY(L, r);
-      if (py >= y && py < y + L.cell) return r * 52 + c;
-    }
+    // Each row runs down to the next one, so the gap after a decade belongs to the row above it.
+    for (let r = 0; r < years; r++) if (py >= rowY(L, r) && py < (r < years - 1 ? rowY(L, r + 1) : rowY(L, r) + L.cell)) return r * 52 + c;
     return -1;
+  }
+  // For a fingertip, which covers several squares: the closest marked square or this week if one is within `reach`, or else the square underneath.
+  function near(L, px, py, m, reach) {
+    let best = hit(L, px, py, m.years), far = reach;
+    for (const i of [m.current, ...m.marks.keys()]) {
+      if (i < 0 || i >= m.total) continue;
+      const d = Math.hypot(L.x + (i % 52 + 0.5) * L.cell - px, rowY(L, Math.floor(i / 52)) + L.cell / 2 - py);
+      if (d <= far) { far = d; best = i; }
+    }
+    return best;
   }
 
   function square(ctx, x, y, cell, o) {
@@ -343,6 +351,6 @@
   }
 
   root.LBW = root.LBW || {};
-  root.LBW.draw = { COLOURS, POSTER_COUNTS, num, buildModel, markDay, overlapping, tailCount, drawScreen, drawStrip, drawPoster, drawShare, hit, place, rowUnits };
+  root.LBW.draw = { COLOURS, POSTER_COUNTS, num, buildModel, markDay, overlapping, tailCount, drawScreen, drawStrip, drawPoster, drawShare, hit, near, place, rowUnits, rowY };
   if (typeof module !== 'undefined') module.exports = root.LBW.draw;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

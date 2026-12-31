@@ -11,6 +11,7 @@ Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html)
 - No build step and no dependencies. Open `index.html`, or serve the folder.
 - Everything is kept in the browser's local storage. Nothing is sent anywhere.
 - Each row starts on a birthday and has 52 squares. The last square of a row covers the extra day or two, so the weeks lived total (days ÷ 7) runs slightly ahead of the number of filled squares.
+- On a phone, the week you tap and the menu stay at the bottom of the screen. From 1000px wide, the grid and the panels sit side by side.
 
 ## Files
 
@@ -43,6 +44,10 @@ The people in `samples/` are made up, so the pictures are fine to share. The one
     node tools/check-events.cjs
 
 The second one needs the internet. It looks for each event's date in its Wikipedia article.
+
+## Releasing
+
+Pushing `main` updates the live site. GitHub lets browsers keep a file for ten minutes, so first raise the `?v=` number on every script and the stylesheet in `index.html`. That way nobody gets a mix of old and new files.
 
 ## Font
 

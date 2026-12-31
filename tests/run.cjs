@@ -143,6 +143,31 @@ const tests = {
       assert.deepStrictEqual(got.stages.map(s => s.label), ['Early childhood', 'Primary school', 'High school']);
     }
   },
+  'every square can be tapped, and the gap after a decade belongs to the row above'() {
+    const L = { x: 24, y: 8, cell: 6 };
+    for (let i = 0; i < 90 * 52; i++) assert.strictEqual(G.hit(L, L.x + (i % 52 + 0.5) * 6, G.rowY(L, Math.floor(i / 52)) + 3, 90), i);
+    assert.strictEqual(G.hit(L, L.x + 3, G.rowY(L, 10) - 1, 90), 9 * 52);
+    for (const [x, y] of [[20, 20], [24 + 52 * 6 + 1, 20], [40, 2], [40, G.rowY(L, 89) + 7]]) assert.strictEqual(G.hit(L, x, y, 90), -1);
+  },
+  'a fingertip near a milestone or this week picks it, and anywhere else picks the square underneath'() {
+    const dob = { y: 1986, m: 9, d: 14 }, L = { x: 24, y: 8, cell: 6 }, at = i => [L.x + (i % 52 + 0.5) * 6, G.rowY(L, Math.floor(i / 52)) + 3];
+    const m = G.buildModel({ ...S.blank(), dob, marks: [{ id: 'a', label: 'x', date: { y: 2012, m: 4, d: 10 } }] }, D.toDay(2026, 12, 31)), [mark] = [...m.marks.keys()];
+    const near = (i, dx, dy, reach = 10) => G.near(L, at(i)[0] + dx, at(i)[1] + dy, m, reach);
+    assert.strictEqual(near(mark, 7, 7), mark); assert.strictEqual(near(m.current, -6, 5), m.current);
+    assert.strictEqual(near(mark, 7, 7, 4), mark + 53); // zoomed in, so aimed
+    assert.strictEqual(near(mark + 3, 0, 0), mark + 3); assert.strictEqual(near(5 * 52, 0, 0), 5 * 52);
+    assert.strictEqual(G.near(L, 200, 900, m, 10), -1);
+    const old = G.buildModel({ ...S.blank(), dob: { y: 1930, m: 1, d: 1 } }, D.toDay(2026, 12, 31));
+    assert.strictEqual(G.near(L, ...at(4000), old, 10), 4000);
+  },
+  'milestones keep their date for the week details, and events say none'() {
+    const m = G.buildModel({ ...S.blank(), dob: { y: 1986, m: 9, d: 14 }, packs: { au: true }, marks: [{ id: 'a', label: 'x', date: { y: 2012 } }] }, D.toDay(2026, 12, 31)), all = [...m.marks.values()].flat();
+    assert.deepStrictEqual(all.filter(k => k.date).map(k => [k.text, k.date]), [['x', { y: 2012 }]]); assert(all.length > 10);
+  },
+  'every script and the stylesheet carry the same version, so a browser never mixes old and new files'() {
+    const page = require('fs').readFileSync(require('path').join(__dirname, '../index.html'), 'utf8'), files = page.match(/(?:src|href)="[a-z]+\.(?:js|css)[^"]*"/g);
+    assert.strictEqual(files.length, 9); assert.strictEqual(new Set(files.map(f => (f.match(/\?v=(\d+)"$/) || [])[1])).size, 1); assert.match(files[0], /\?v=\d+"$/);
+  },
   'events have real dates, unique ids and run in order'() {
     const ids = new Set();
     for (const p of PACKS) p.events.forEach((e, i) => {

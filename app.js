@@ -1,15 +1,18 @@
 // The page: holds the saved state, redraws after every change, and runs the panels and dialogs.
 (function () {
   const { dates: D, presets: P, draw: G, store: S, survey, ui, PACKS } = window.LBW;
-  const { h, btn, field, group, textInput, numberInput, markBad, toast, dateFields } = ui;
+  const { h, btn, field, group, textInput, numberInput, fault, check, toast, dateFields } = ui;
   const $ = id => document.getElementById(id);
   const plural = (n, one) => `${G.num(n)} ${one}${n === 1 ? '' : 's'}`;
-  const grid = $('grid'), panel = $('panel'), rail = $('rail'), dialog = $('dialog');
-  const WIDE = matchMedia('(min-width: 1000px)');
+  const grid = $('grid'), panel = $('panel'), rail = $('rail'), menu = $('menu'), dialog = $('dialog');
+  const WIDE = matchMedia('(min-width: 1000px)'), TOUCH = matchMedia('(pointer: coarse)'), STILL = matchMedia('(prefers-reduced-motion: reduce)');
+  const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   let state = S.load(), now, model, layout;
   let step = -1;         // survey question on screen, 0 once it's finished
   let selected = -1;     // chosen square
+  let latest = -1;       // on a phone, the square last added to from a panel, for the Grid button to go to
+  let atPanel = false;   // whether the middle of the screen is over the panel rather than the grid
   let tab = 'stages';
   let warned = false;    // said once that this browser won't store anything
   const picture = { kind: 'poster', labels: true };
@@ -23,11 +26,18 @@
   // Swaps in a whole new state, with a way back.
   function replaceState(next, msg) {
     const old = state;
-    state = next; selected = -1; tab = 'stages'; step = -1;
+    state = next; selected = latest = -1; tab = 'stages'; step = -1;
     commit(msg, msg && (() => { state = old; step = -1; commit(); }));
     scrollTo(0, 0);
   }
-  function render() {
+  // On a phone the grid is above the panel, so changing its height would slide the panel out from under a finger.
+  function holdPanel(change) {
+    const top = !WIDE.matches && atPanel && panel.getBoundingClientRect().top;
+    change();
+    if (top !== false) scrollBy(0, panel.getBoundingClientRect().top - top);
+  }
+  const render = () => holdPanel(redraw);
+  function redraw() {
     now = D.today();
     model = G.buildModel(state, now);
     const next = state.dob ? state.step || 0 : 1, ready = !next;
@@ -48,6 +58,9 @@
       $('to-go').textContent = `${G.num(model.toGo)} to go until ${state.years}`;
     }
     if (ready) { $('layers').replaceChildren(...layerButtons()); renderPanel(); }
+    const shown = model.stages.filter((s, i, all) => s.weeks && all.findIndex(x => x.label === s.label && x.colour === s.colour) === i);
+    $('key').hidden = !ready || !shown.length;
+    $('key').replaceChildren(...shown.map(s => h('li', null, h('span', { class: 'swatch', style: `background:${s.colour}` }), s.label)));
     draw(); renderReadout();
   }
   function draw() {
@@ -57,7 +70,7 @@
   }
   const layerButtons = () => P.LAYERS.map(l => h('button', { type: 'button', 'aria-pressed': String(l.id === state.layer), onclick(ev) {
     const box = ev.currentTarget.parentElement.id;
-    state.layer = l.id; commit();
+    state.layer = l.id; latest = -1; commit();
     $(box).querySelector('[aria-pressed=true]').focus({ preventScroll: true });
   } }, l.name));
 
@@ -70,36 +83,70 @@
       commit(); scrollTo(0, 0);
       (to ? $('survey').querySelector('h2') : grid).focus({ preventScroll: true });
     },
-    example() { replaceState(S.clean(P.EXAMPLE)); }
+    example() { replaceState(S.clean(P.EXAMPLE)); },
+    load: () => $('file').click()
   });
 
   // ---- Reading one week ----
   // Squares are small on a phone, so these fix a near miss.
-  const nudge = (by, sign, label) => h('button', { type: 'button', 'aria-label': label, title: label, disabled: !(selected + by >= 0 && selected + by < model.total), onclick() {
+  const nudge = (by, sign, label, cls) => h('button', { type: 'button', class: cls, 'aria-label': label, title: label, disabled: !(selected + by >= 0 && selected + by < model.total), onclick() {
     select(selected + by);
     const again = $('readout').querySelector(`[aria-label="${label}"]`);
-    if (again) again.focus();
+    if (again) again.focus({ preventScroll: true });
   } }, sign);
-  function renderReadout(index = selected) {
-    const box = $('readout');
+  function renderReadout(index = selected) { showWeek(index); makeRoom(); }
+  // Leaves space under the grid for the week bar, which sits over the page on a phone.
+  const makeRoom = () => $('grid').parentElement.style.setProperty('--week', $('readout').offsetHeight + 'px');
+  function showWeek(index) {
     if (step) return;
-    if (index < 0) { box.replaceChildren(h('p', null, 'Tap any square to see that week or add something to it.')); return; }
+    const picked = index >= 0 && index === selected, actions = $('week-actions'), steps = $('week-steps');
+    const empty = !model.stages.length && `Nothing in ${P.LAYERS.find(l => l.id === state.layer).name} yet.`;
+    $('readout').classList.toggle('picked', picked);
+    actions.hidden = steps.hidden = !picked;
+    if (index < 0) {
+      $('week').replaceChildren(empty ? h('p', null, empty, ' ', btn('Add a stage', () => { $('tab-stages').click(); if (WIDE.matches) editStage(null); }, 'plain')) : h('p', null, 'Tap a square to see that week or add to it.'));
+      return;
+    }
     const [a, b] = D.weekRange(state.dob, index), stage = model.fill[index], date = D.fromDay(a);
-    const found = [stage && stage.label, ...(model.marks.get(index) || []).map(k => k.text)].filter(Boolean);
-    box.replaceChildren(...[
+    const found = [stage && stage.label, ...(model.marks.get(index) || []).map(k => k.text + (k.date && !k.date.d ? ` (some time in ${D.format(k.date)})` : ''))].filter(Boolean);
+    $('week').replaceChildren(...[
       h('strong', null, `Age ${Math.floor(index / 52)}, week ${index % 52 + 1}`),
       h('p', null, D.formatRange(a, b) + (index === model.current ? ' (this week)' : '')),
-      found.length && h('p', null, found.join(', ')),
-      index === selected && h('div', { class: 'actions' },
-        btn(index > model.current ? 'Add a plan' : 'Add a milestone', () => editMark(null, { date })),
-        btn('Start a stage', () => editStage(null, { start: date })),
-        nudge(-1, '←', 'Week before'), nudge(1, '→', 'Week after'))
+      found.length && h('p', null, found.join(', ')), empty && h('p', null, empty)
     ].filter(Boolean));
+    if (!picked) return;
+    actions.replaceChildren(
+      btn(index > model.current ? 'Add a plan' : 'Add a milestone', () => editMark(null, { date })),
+      btn('Start a stage', () => editStage(null, { start: date })),
+      btn('Close', () => { select(-1); grid.focus({ preventScroll: true }); }, 'plain narrow'));
+    steps.replaceChildren(nudge(-1, '←', 'Week before'), nudge(1, '→', 'Week after'), nudge(-52, '↑', 'Year before', 'narrow'), nudge(52, '↓', 'Year after', 'narrow'));
   }
-  function select(index) { selected = index; draw(); renderReadout(); }
+  function select(index) { selected = index; latest = -1; draw(); renderReadout(); reveal(); }
+  const BELOW_MESSAGE = 110;
+  const glide = () => STILL.matches ? 'auto' : 'smooth';
+  // On a phone the chosen week and the menu cover the bottom of the grid, so this scrolls the chosen row clear of them.
+  // `clear` is how much to leave at the top. More than the usual 16 also puts the row in the middle if it has to move.
+  function reveal(clear = 16) {
+    if (WIDE.matches || selected < 0) return;
+    const r = grid.getBoundingClientRect(), k = r.height / grid.height, size = layout.cell * k;
+    const y = r.top + G.rowY(layout, Math.floor(selected / 52)) * k;
+    const low = Math.max(80, menu.getBoundingClientRect().top - $('readout').offsetHeight);
+    // The bar is hidden while a panel is across the middle of the screen, so choosing a week then always moves.
+    if (!atPanel && y >= clear && y + size + 16 <= low) return;
+    scrollBy({ top: atPanel || clear > 16 ? y - low / 2 : y < 16 ? y - 16 : y + size + 16 - low, behavior: glide() });
+  }
+  // On a phone, points to what was just added or changed: straight away on the grid, or when they next go back to it.
+  function pointTo(day) {
+    if (WIDE.matches) return;
+    const index = D.weekIndex(state.dob, Math.max(day, D.birthday(state.dob, 0)));
+    if (atPanel) latest = index; else { select(index); reveal(BELOW_MESSAGE); }
+  }
   function indexAt(ev) {
     const r = grid.getBoundingClientRect(), k = grid.width / r.width;
-    return layout ? G.hit(layout, (ev.clientX - r.left) * k, (ev.clientY - r.top) * k, state.years) : -1;
+    if (!layout) return -1;
+    const x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
+    // Zooming in is how people aim, so the pull towards marked squares shrinks with it.
+    return TOUCH.matches ? G.near(layout, x, y, model, 10 * k / (window.visualViewport ? visualViewport.scale : 1)) : G.hit(layout, x, y, state.years);
   }
   grid.addEventListener('click', ev => { if (!step) select(indexAt(ev)); });
   grid.addEventListener('pointermove', ev => { if (!step && ev.pointerType === 'mouse' && selected < 0) renderReadout(indexAt(ev)); });
@@ -109,7 +156,7 @@
     if (ev.key === 'Escape') return select(-1);
     if (ev.key === 'Enter' && selected >= 0) {
       ev.preventDefault(); // or the same key press submits the dialog it opens
-      return $('readout').querySelector('button').click();
+      return $('week-actions').querySelector('button').click();
     }
     const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -52, ArrowDown: 52 }[ev.key];
     if (!by) return;
@@ -123,12 +170,7 @@
   function open(title, body, submitLabel, onsubmit, { extra, focus, risky } = {}) {
     const from = $('readout').contains(document.activeElement) ? grid : panel;
     const error = h('p', { class: 'error', role: 'alert', hidden: true });
-    const form = h('form', { novalidate: true, onsubmit(ev) {
-      ev.preventDefault();
-      const msg = onsubmit();
-      if (!msg) return dialog.close();
-      error.textContent = msg; error.hidden = false;
-    } },
+    const form = h('form', { novalidate: true, onsubmit(ev) { ev.preventDefault(); if (check(form, error, onsubmit)) dialog.close(); } },
       h('h2', { id: 'dialog-title', tabindex: '-1' }, title), body, error,
       h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'solid' }, submitLabel), btn('Cancel', () => dialog.close()), extra));
     dialog.replaceChildren(form);
@@ -151,7 +193,7 @@
     if (first >= D.birthday(state.dob, state.years)) return `That’s past the end of your grid at ${state.years}. You can make it longer in “Birth date and length”.`;
     return '';
   }
-  const needsName = input => { markBad(input); return 'Give it a name.'; };
+  const needsName = input => fault(input, 'Give it a name.');
   const added = (item, label) => item ? 'Saved' : `${label} added`;
 
   function nextColour() {
@@ -176,13 +218,14 @@
       if (!label) return needsName(name);
       const a = start.read(); if (a.error) return a.error;
       const b = end.empty() ? { value: null } : end.read(); if (b.error) return b.error;
-      if (b.value && D.resolve(b.value, 'end') < D.resolve(a.value, 'start')) return 'The end is before the start.';
-      const off = offGrid(D.resolve(a.value, 'start'), b.value ? D.resolve(b.value, 'end') : Infinity); if (off) return off;
+      if (b.value && D.resolve(b.value, 'end') < D.resolve(a.value, 'start')) return fault(end.first, 'The end is before the start.');
+      const off = offGrid(D.resolve(a.value, 'start'), b.value ? D.resolve(b.value, 'end') : Infinity); if (off) return fault(start.first, off);
       const stage = { id: item ? item.id : S.newId(), layer: layer.value, label, colour: Number(swatches.querySelector(':checked').value), start: a.value, end: b.value };
       state.layer = stage.layer;
       upsert(state.stages, stage);
       const clash = G.overlapping(G.buildModel(state, now), stage.id)[0];
       commit(clash ? `“${label}” overlaps “${clash}”, so whichever started later shows on top. Use another layer to see both.` : added(item, label));
+      pointTo(D.resolve(stage.start, 'start'));
     }, { focus: !from.label ? name : !from.start && start.first });
   }
   function editMark(item, seed = {}) {
@@ -193,9 +236,10 @@
       const label = name.value.trim();
       if (!label) return needsName(name);
       const d = when.read(); if (d.error) return d.error;
-      const off = offGrid(G.markDay(d.value, state.dob)); if (off) return off;
+      const day = G.markDay(d.value, state.dob), off = offGrid(day); if (off) return fault(when.first, off);
       upsert(state.marks, { id: item ? item.id : S.newId(), label, date: d.value });
       commit(added(item, label));
+      pointTo(day);
     }, { focus: !from.label ? name : !from.date && when.first });
   }
   function editTail(item, seed = {}) {
@@ -210,13 +254,13 @@
     ], item ? 'Save changes' : 'Add count', () => {
       const label = name.value.trim(), n = Number(per.value.replace(',', '.'));
       if (!label) return needsName(name);
-      if (!(n > 0 && n <= 1000)) { markBad(per); return 'Times a year needs to be a number up to 1,000.'; }
+      if (!(n > 0 && n <= 1000)) return fault(per, 'Times a year needs to be a number up to 1,000.');
       // Keeps an exact rate, such as one election every three years, when the rounded number wasn't touched.
       const t = { id: item ? item.id : S.newId(), label, perYear: Math.abs(n - from.perYear) < 0.006 ? from.perYear : n };
       if (shared.checked) {
         const y = D.fromDay(now).y, age = y - Number(born.value);
-        if (!/^\d{4}$/.test(born.value.trim()) || age < 0 || age > 115) { markBad(born); return 'Enter the year they were born.'; }
-        if (!(Number(until.value) > age && Number(until.value) <= 120)) { markBad(until); return `They turn ${age} this year, so choose an older age.`; }
+        if (!/^\d{4}$/.test(born.value.trim()) || age < 0 || age > 115) return fault(born, 'Enter the year they were born.');
+        if (!(Number(until.value) > age && Number(until.value) <= 120)) return fault(until, `They turn ${age} this year, so choose an older age.`);
         t.born = Number(born.value); t.until = Number(until.value);
       }
       upsert(state.tail, t); commit(added(item, label));
@@ -227,18 +271,18 @@
     const years = h('select', null, S.LENGTHS.map(n => h('option', { value: String(n) }, `${n} years`)));
     years.value = String(state.years);
     open('Birth date and length', [group('Birth date', dob.el), field('Grid length', years), field('Name for the poster (optional)', name)], 'Save changes', () => {
-      const r = dob.read(), msg = r.error || S.dobProblem(r.value);
-      if (msg) return msg;
+      const r = dob.read(); if (r.error) return r.error;
+      const wrong = S.dobProblem(r.value); if (wrong) return fault(dob.first, wrong);
       const least = S.minYears(r.value);
-      if (Number(years.value) < least) { markBad(years); return `Choose at least ${least} years, so today fits on the grid.`; }
+      if (Number(years.value) < least) return fault(years, `Choose at least ${least} years, so today fits on the grid.`);
       const moved = S.changeDob(state, r.value);
       Object.assign(state, { years: Number(years.value), name: name.value.trim() });
-      selected = -1; commit(moved ? 'Saved. Dates worked out from your birth date moved with it.' : 'Saved');
+      selected = latest = -1; commit(moved ? 'Saved. Dates worked out from your birth date moved with it.' : 'Saved');
     });
   }
   function remove(key, item) {
     const i = state[key].findIndex(x => x.id === item.id);
-    state[key].splice(i, 1);
+    state[key].splice(i, 1); latest = -1;
     commit(`${item.label} removed`, () => { state[key].splice(i, 0, item); commit(); panel.focus({ preventScroll: true }); });
     panel.focus({ preventScroll: true });
   }
@@ -286,18 +330,19 @@
     },
     events() {
       const born = D.birthday(state.dob, 0);
-      const box = (id, on, change, ...rest) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: on, onchange(ev) {
-        change(ev.target.checked); commit(); $(id).focus({ preventScroll: true });
+      // `note` is said when it's ticked on a phone, where the grid is off screen.
+      const box = (id, on, change, note, ...rest) => h('label', { class: 'check' }, h('input', { type: 'checkbox', id, checked: on, onchange(ev) {
+        change(ev.target.checked); commit(ev.target.checked && !WIDE.matches && note); $(id).focus({ preventScroll: true });
       } }), ...rest);
       const flag = (map, key, on) => { if (on) map[key] = true; else delete map[key]; };
       return [
         h('h2', null, 'Events in your lifetime'), h('p', null, 'Turn on a pack, then untick anything you don’t want.'),
         PACKS.map(p => {
-          const mine = p.events.filter(e => D.resolve(D.fromIso(e.date)) >= born);
+          const mine = p.events.filter(e => D.resolve(D.fromIso(e.date)) >= born), ticked = mine.filter(e => !state.hidden[e.id]).length;
           return h('div', { class: 'pack' },
-            box('pack-' + p.id, !!state.packs[p.id], on => flag(state.packs, p.id, on), h('span', null, p.name), h('span', { class: 'when' }, String(mine.length))),
+            box('pack-' + p.id, !!state.packs[p.id], on => flag(state.packs, p.id, on), ticked && `${plural(ticked, 'event')} added to your grid`, h('span', null, p.name), h('span', { class: 'when' }, String(mine.length))),
             state.packs[p.id] && h('ul', null, mine.map(e => h('li', null,
-              box(e.id, !state.hidden[e.id], on => flag(state.hidden, e.id, !on), h('span', { class: 'when' }, e.date.slice(0, 4)), h('span', null, e.label))))));
+              box(e.id, !state.hidden[e.id], on => flag(state.hidden, e.id, !on), '', h('span', { class: 'when' }, e.date.slice(0, 4)), h('span', null, e.label))))));
         })
       ];
     },
@@ -328,7 +373,7 @@
         h('div', { class: 'field' }, kind('poster', 'Poster, prints up to A2'), kind('share', 'Sharing image, 4:5'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'labels', checked: picture.labels,
             onchange(ev) { picture.labels = ev.target.checked; refresh('labels'); } }), h('span', null, 'Include names and labels'))),
-        preview, own('Save PNG', savePicture),
+        preview, h('div', { class: 'actions' }, pictureButtons()),
         h('h3', null, 'Backup'),
         h('p', null, 'Your grid lives in this browser only. Safari can clear it if you don’t visit for a week. A backup file keeps it safe, and moves it to another device.'),
         h('div', { class: 'actions' }, btn('Save backup', saveBackup), btn('Load backup', () => $('file').click())),
@@ -337,46 +382,63 @@
     }
   };
   function renderPanel() {
-    for (const b of document.querySelectorAll('.tabs button')) {
+    for (const b of menu.querySelectorAll('[role=tab]')) {
       const on = b.id === 'tab-' + tab;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
     }
     panel.setAttribute('aria-labelledby', 'tab-' + tab);
     panel.replaceChildren(...panels[tab]().flat().filter(Boolean));
   }
-  const tabs = document.querySelector('.tabs');
+  const tabs = menu.querySelector('[role=tablist]');
   tabs.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     tab = b.id.slice(4); renderPanel(); rail.scrollTop = 0;
-    if (rail.getBoundingClientRect().top < 0) rail.scrollIntoView();
+    if (!WIDE.matches) panel.scrollIntoView({ behavior: glide() });
   });
+  $('to-grid').addEventListener('click', () => {
+    if (latest >= 0) select(latest);
+    if (selected >= 0) reveal(BELOW_MESSAGE); else scrollTo({ top: 0, behavior: glide() });
+  });
+  // Underlines Grid or the open panel, whichever is across the middle of a phone screen.
+  new IntersectionObserver(seen => {
+    atPanel = seen.at(-1).isIntersecting;
+    menu.classList.toggle('on-grid', !atPanel); $('readout').classList.toggle('away', atPanel);
+  }, { rootMargin: '-50% 0px' }).observe(panel);
   tabs.addEventListener('keydown', ev => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!by) return;
     const all = [...tabs.children], next = all[(all.indexOf(document.activeElement) + by + all.length) % all.length];
-    next.click(); next.focus();
+    next.click(); next.focus({ preventScroll: true });
   });
 
   // ---- Files ----
   const drawPicture = width => (picture.kind === 'poster' ? G.drawPoster : G.drawShare)(model, { priv: !picture.labels, width });
   const fileName = (what, type) => `life-by-the-week-${what}-${D.toIso(now)}.${type}`;
-  async function deliver(blob, name) {
-    const file = new File([blob], name, { type: blob.type });
-    // On phones the share sheet is the only way to reach the photo library.
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+  const canSend = files => TOUCH.matches && !!navigator.canShare && navigator.canShare({ files });
+  // `send` opens the phone's share sheet where there is one. Otherwise it's a download.
+  async function deliver(blob, name, send) {
+    const files = [new File([blob], name, { type: blob.type })];
+    if (send && canSend(files)) {
+      // InvalidStateError is a second tap while the sheet is already open.
+      try { await navigator.share({ files }); return; } catch (err) { if (err.name === 'AbortError' || err.name === 'InvalidStateError') return; }
     }
     const url = URL.createObjectURL(blob), a = h('a', { href: url, download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    toast(`Saved ${name}`);
+    toast(TOUCH.matches ? `Look in your downloads for ${name}` : `Saved ${name}`);
   }
-  function savePicture() {
+  // An iPhone's share sheet is the only way into its photos. Android's may not offer to save, so there it gets a button of its own.
+  function pictureButtons() {
+    if (!canSend([new File(['x'], 'x.png', { type: 'image/png' })])) return btn('Save PNG', () => savePicture(), 'solid');
+    if (APPLE) return btn('Save or send picture', () => savePicture(true), 'solid');
+    return [btn('Save picture', () => savePicture(), 'solid'), btn('Send to someone', () => savePicture(true))];
+  }
+  function savePicture(send) {
     // canvas.toBlob waits for idle time, over a second for a poster. By then a phone may refuse to open its share sheet.
     const data = atob(drawPicture().toDataURL('image/png').split(',')[1] || '');
     if (!data) return toast('The picture was too big for this browser. Try the sharing image.');
-    deliver(new Blob([Uint8Array.from(data, c => c.charCodeAt(0))], { type: 'image/png' }), fileName(picture.kind, 'png'));
+    deliver(new Blob([Uint8Array.from(data, c => c.charCodeAt(0))], { type: 'image/png' }), fileName(picture.kind, 'png'), send);
   }
-  const saveBackup = () => deliver(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), fileName('backup', 'json'));
+  const saveBackup = () => deliver(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }), fileName('backup', 'json'), APPLE);
   $('file').addEventListener('change', async ev => {
     const file = ev.target.files[0]; ev.target.value = '';
     if (!file) return;
@@ -395,10 +457,21 @@
   $('example-end').addEventListener('click', () => { replaceState(S.blank(), 'Example cleared'); S.clear(); });
   $('setup-open').addEventListener('click', setup);
   let lastWidth = 0;
-  new ResizeObserver(() => { if (grid.clientWidth !== lastWidth) { lastWidth = grid.clientWidth; draw(); } }).observe(grid);
+  new ResizeObserver(() => {
+    if (grid.clientWidth === lastWidth) return;
+    lastWidth = grid.clientWidth;
+    holdPanel(() => { draw(); makeRoom(); });
+    if (!atPanel) reveal();
+  }).observe(grid);
   WIDE.addEventListener('change', draw);
   // A tab left open overnight, or changed in another tab, catches up when it's looked at again.
-  addEventListener('storage', ev => { if (ev.key === null || ev.key === S.KEY) { state = S.load(); selected = -1; step = -1; render(); } });
+  const reread = () => { state = S.load(); selected = latest = -1; step = -1; render(); };
+  addEventListener('storage', ev => { if (ev.key === null || ev.key === S.KEY) reread(); });
+  // The Back button can bring this page back whole. Rereading then would lose half-typed answers, so only do it if the saved copy has changed.
+  const stored = () => { try { return localStorage.getItem(S.KEY); } catch { return null; } };
+  let left;
+  addEventListener('pagehide', () => { left = stored(); });
+  addEventListener('pageshow', ev => { if (ev.persisted && stored() !== left) reread(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && D.today() !== now) render(); });
   render();
   // Canvas text doesn't wait for web fonts, so draw again once they arrive.

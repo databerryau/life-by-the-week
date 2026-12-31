@@ -13,8 +13,8 @@
 <meta property="og:image" content="https://databerryau.github.io/life-by-the-week/preview.png">
 <meta property="og:image:alt" content="A life drawn as a grid of coloured squares, one per week">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23FFC800' d='M0 0h16v16H0z'/><path fill='%2315171A' d='M2 2h3v3H2zM6.500 2h3v3h-3zM11 2h3v3h-3zM2 6.500h3v3H2zM6.500 6.500h3v3h-3z'/></svg>">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23FFF' d='M0 0h16v16H0z'/><path fill='%230B5FD6' d='M2 2h3.6v3.6h-3.6z'/><path fill='%23F0641E' d='M6.2 2h3.6v3.6h-3.6z'/><path fill='%2300936B' d='M10.4 2h3.6v3.6h-3.6z'/><path fill='%237B45C9' d='M2 6.2h3.6v3.6h-3.6z'/><path fill='%23E0A100' d='M6.2 6.2h3.6v3.6h-3.6z'/><path fill='%23E54C96' d='M10.4 6.2h3.6v3.6h-3.6z'/><path fill='%232FA6DE' d='M2 10.4h3.6v3.6h-3.6z'/><path fill='%23DDE1E4' d='M6.2 10.4h3.6v3.6h-3.6z'/><path fill='%23DDE1E4' d='M10.4 10.4h3.6v3.6h-3.6z'/></svg>">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -34,33 +34,41 @@
 
     <div id="layers" class="layers" role="group" aria-label="Which layer to show" hidden></div>
     <canvas id="grid"></canvas>
-    <div id="readout" class="readout" aria-live="polite" hidden></div>
+    <ul id="key" class="key narrow" aria-label="What the colours mean" hidden></ul>
+    <div id="readout" class="readout" hidden>
+      <div id="week" aria-live="polite"></div>
+      <div id="week-actions" class="actions"></div>
+      <div id="week-steps" class="steps"></div>
+    </div>
   </section>
 
   <section class="rail" id="rail" aria-label="Add to your grid" hidden>
-    <div class="tabs" role="tablist" aria-label="What to edit">
-      <button type="button" role="tab" id="tab-stages" aria-controls="panel">Stages</button>
-      <button type="button" role="tab" id="tab-marks" aria-controls="panel">Milestones</button>
-      <button type="button" role="tab" id="tab-events" aria-controls="panel">Events</button>
-      <button type="button" role="tab" id="tab-tail" aria-controls="panel">What’s left</button>
-      <button type="button" role="tab" id="tab-save" aria-controls="panel">Save</button>
+    <div id="menu" class="tabs on-grid">
+      <button type="button" id="to-grid" class="narrow">Grid</button>
+      <div role="tablist" aria-label="What to edit">
+        <button type="button" role="tab" id="tab-stages" aria-controls="panel">Stages</button>
+        <button type="button" role="tab" id="tab-marks" aria-controls="panel">Milestones</button>
+        <button type="button" role="tab" id="tab-events" aria-controls="panel">Events</button>
+        <button type="button" role="tab" id="tab-tail" aria-controls="panel">What’s left</button>
+        <button type="button" role="tab" id="tab-save" aria-controls="panel">Save</button>
+      </div>
     </div>
     <div id="panel" class="panel" role="tabpanel" tabindex="-1"></div>
   </section>
 </main>
 
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-<div id="toast" class="toast" role="status"></div>
+<div id="toast" class="toast" role="status" popover="manual"></div>
 <noscript><p class="survey">Life by the Week needs JavaScript to draw your grid.</p></noscript>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
-<script src="events.js"></script>
-<script src="dates.js"></script>
-<script src="presets.js"></script>
-<script src="draw.js"></script>
-<script src="store.js"></script>
-<script src="ui.js"></script>
-<script src="survey.js"></script>
-<script src="app.js"></script>
+<script src="events.js?v=2"></script>
+<script src="dates.js?v=2"></script>
+<script src="presets.js?v=2"></script>
+<script src="draw.js?v=2"></script>
+<script src="store.js?v=2"></script>
+<script src="ui.js?v=2"></script>
+<script src="survey.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

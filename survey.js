@@ -9,12 +9,12 @@
   const pick = (list, labels) => labels.map(l => list.find(p => p.label === l));
   const QUESTIONS = [
     { title: 'When were you born?', hint: 'Six quick questions, and your life fills in as you go.', kind: 'birth' },
-    { title: 'What has filled your years?', hint: 'Rough years are fine. Leave the second one empty if it’s still going.', kind: 'stages',
+    { title: 'What has filled your years?', hint: 'Rough years are fine. If it’s still going, guess the year it will end, or leave that box empty.', kind: 'stages',
       options: P.LAYERS[0].presets },
     { title: 'Which moments stand out?', hint: 'Just the year. You can add exact dates, more children and your own moments later.', kind: 'marks',
       options: pick(P.MILESTONES, ['Got my licence', 'Moved out', 'Met my partner', 'Got married', 'Child born', 'Bought a home', 'Changed careers', 'Big trip']) },
     { title: 'What are you looking forward to?', hint: 'A guess at the year is enough.', kind: 'marks', options: P.PLANS },
-    { title: 'What would you like to count?', hint: 'We’ll work out roughly how many you have left.', kind: 'tail',
+    { title: 'What would you like to count?', hint: 'We’ll work out roughly how many you have left. You’ll find them under What’s left.', kind: 'tail',
       options: pick(P.TAIL, ['Summers', 'Books', 'Beach swims', 'Dinners with old friends', 'Overseas trips', 'Visits with Mum', 'Visits with Dad']) },
     { title: 'What was going on around you?', hint: 'Pick any sets of events to mark on your grid.', kind: 'packs' }
   ];
@@ -63,7 +63,7 @@
     tail: {
       same: (x, p) => x.label === p.label,
       guess: p => p,
-      fields: (g, p) => p.person ? [['times a year', g.perYear, 'decimal'], 'a year, born', ['year they were born', g.born]] : [['times a year', g.perYear, 'decimal'], 'a year'],
+      fields: (g, p) => p.person ? [['times a year', g.perYear, 'decimal'], `a year. ${p.label.split(' ').pop()} was born in`, ['year they were born', g.born]] : [['times a year', g.perYear, 'decimal'], 'a year'],
       read(p, [times, born], g, { today }) {
         const perYear = Number(times.replace(',', '.'));
         if (!(perYear > 0 && perYear <= 1000)) return { at: 0, msg: `How many times a year for “${p.label}”?` };
@@ -75,9 +75,9 @@
     }
   };
 
-  // app: { state(), commit(), go(step), example() }
+  // app: { state(), commit(), go(step), example(), load() }
   function mount(box, app) {
-    const { h, btn, field, textInput, numberInput, markBad, dateFields } = root.LBW.ui;
+    const { h, btn, field, textInput, numberInput, fault, check, dateFields } = root.LBW.ui;
 
     const asks = {
       birth() {
@@ -86,8 +86,8 @@
         return {
           el: [h('fieldset', { class: 'field' }, h('legend', { class: 'sr' }, 'Birth date'), dob.el), field('First name for your poster (optional)', name)],
           done() {
-            const got = dob.read(), msg = got.error || S.dobProblem(got.value);
-            if (msg) return msg;
+            const got = dob.read(); if (got.error) return got.error;
+            const wrong = S.dobProblem(got.value); if (wrong) return fault(dob.first, wrong);
             if (state.dob) S.changeDob(state, got.value); else state.stages = schooling(got.value);
             Object.assign(state, { dob: got.value, name: name.value.trim(), years: S.suggestYears(got.value) });
           }
@@ -139,7 +139,7 @@
         return { el: h('div', { class: 'options' }, rows.map(r => r.el)), done() {
           for (const r of rows) {
             const got = r.tick.checked && r.read();
-            if (got && got.msg) { markBad(r.inputs[got.at]); return got.msg; }
+            if (got && got.msg) return fault(r.inputs[got.at], got.msg);
           }
         } };
       }
@@ -151,12 +151,8 @@
       const q = QUESTIONS[step - 1], last = step === QUESTIONS.length;
       const error = h('p', { class: 'error', role: 'alert', hidden: true });
       const body = (asks[q.kind] || asks.list)(q, () => { error.hidden = true; });
-      box.replaceChildren(h('form', { novalidate: true, onsubmit(ev) {
-        ev.preventDefault();
-        const msg = body.done && body.done();
-        error.textContent = msg || ''; error.hidden = !msg;
-        if (!msg) app.go(last ? 0 : step + 1);
-      } },
+      const leave = to => { if (check(form, error, () => body.done && body.done())) app.go(to); };
+      const form = h('form', { novalidate: true, onsubmit(ev) { ev.preventDefault(); leave(last ? 0 : step + 1); } },
         h('div', { class: 'progress', role: 'img', 'aria-label': `Question ${step} of ${QUESTIONS.length}` },
           QUESTIONS.map((_, i) => h('i', { class: i < step ? 'on' : '' }))),
         h('h2', { tabindex: '-1' }, q.title), h('p', { class: 'small' }, q.hint), body.el, error,
@@ -165,9 +161,11 @@
           h('div', { class: 'actions' },
             h('button', { type: 'submit', class: 'solid' }, last ? 'Show my grid' : 'Next'),
             step > 1 && btn('Back', () => app.go(step - 1)),
-            step > 1 && !last && btn('Skip the rest', () => app.go(0), 'plain'),
+            step > 1 && !last && btn('Skip the rest', () => leave(0), 'plain'),
             step === 1 && !app.state().dob && btn('See an example', app.example, 'plain'))),
-        step === 1 && h('p', { class: 'small' }, 'Your answers stay in this browser. Nothing is sent anywhere.')));
+        step === 1 && h('p', { class: 'small' }, 'Your answers are kept in this browser only. Nothing is sent anywhere.'),
+        step === 1 && !app.state().dob && h('p', { class: 'small' }, 'Been here before? ', btn('Load a backup', app.load, 'plain')));
+      box.replaceChildren(form);
     };
   }
 
