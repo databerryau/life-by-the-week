@@ -1,6 +1,6 @@
 // node tests/run.cjs
 const assert = require('assert');
-const D = require('../dates.js'), G = require('../draw.js'), S = require('../store.js'), P = require('../presets.js'), PACKS = require('../events.js');
+const D = require('../dates.js'), G = require('../draw.js'), S = require('../store.js'), P = require('../presets.js'), PACKS = require('../events.js'), Q = require('../survey.js');
 const tests = {
   'every day of a 110-year life lands in the week that contains it'() {
     for (const dob of [{ y: 1986, m: 9, d: 14 }, { y: 1988, m: 2, d: 29 }, { y: 2000, m: 1, d: 1 }, { y: 1999, m: 12, d: 31 }]) {
@@ -70,8 +70,77 @@ const tests = {
       }
       for (const p of [...P.MILESTONES, ...P.PLANS]) if (p.guess) {
         const g = p.guess(dob, { y: 2026, m: 12, d: 31 });
-        assert(D.isValid(g) || p.label === 'Next big birthday' && dob.d === 29, p.label);
+        assert(D.isValid(g), p.label);
       }
+    }
+  },
+  'the grid is always long enough to include today'() {
+    const y = D.fromDay(D.today()).y, at = age => ({ y: y - age, m: 1, d: 1 });
+    assert.strictEqual(S.minYears(at(20)), 70); assert.strictEqual(S.minYears(at(70)), 75); assert.strictEqual(S.minYears(at(95)), 100);
+    assert.deepStrictEqual([10, 79, 80, 95, 115].map(a => S.suggestYears(at(a))), [90, 90, 95, 105, 120]);
+    assert.strictEqual(S.clean({ v: 1, dob: at(30), years: 88 }).years, 90);
+    assert.strictEqual(S.clean({ v: 1, dob: at(95), years: 90 }).years, 100);
+    assert.strictEqual(S.clean({ v: 1, dob: at(30), years: 70 }).years, 70);
+    for (let age = 0; age <= 115; age++) assert(!S.dobProblem(at(age)) && S.minYears(at(age)) > age, `age ${age}`);
+    assert(S.dobProblem(at(117))); assert(S.dobProblem({ y: y + 1, m: 1, d: 1 }));
+  },
+  'overlaps are only reported when they share more than a year'() {
+    const mk = (id, a, b) => ({ id, label: id, layer: 'life', colour: 0, start: { y: a }, end: b && { y: b } });
+    const m = G.buildModel({ ...S.blank(), dob: { y: 1980, m: 1, d: 1 }, stages: [mk('a', 2000, 2005), mk('b', 2005, 2010), mk('c', 2008, 2012)] }, D.toDay(2026, 12, 31));
+    assert.deepStrictEqual(G.overlapping(m, 'a'), []); assert.deepStrictEqual(G.overlapping(m, 'b'), ['c']); assert.deepStrictEqual(G.overlapping(m, 'gone'), []);
+  },
+  'survey: guesses are kept, changed years are checked, bad ones are explained'() {
+    const dob = { y: 1984, m: 4, d: 9 }, c = { dob, years: 90, today: { y: 2026, m: 12, d: 31 } }, { stages, marks, tail } = Q.KINDS;
+    const uni = P.LAYERS[0].presets.find(p => p.label === 'University'), g = stages.guess(uni, dob);
+    assert.deepStrictEqual(stages.read(uni, [String(g.start.y), String(g.end.y)], g, c).item.start, g.start);
+    assert.deepStrictEqual(stages.read(uni, ['2004', '2004'], g, c).item.end, { y: 2004, m: 11 });
+    assert.strictEqual(stages.read(uni, ['2004', ''], g, c).item.end, null);
+    assert.match(stages.read(uni, ['', ''], g, c).msg, /Add a year/); assert.match(stages.read(uni, ['1980', ''], g, c).msg, /before you were born/);
+    assert.match(stages.read(uni, ['2006', '2004'], g, c).msg, /ends before/); assert.match(marks.read({ label: 'x' }, ['2074'], {}, c).msg, /past the end/); assert.match(stages.read(uni, ['2004', '20'], g, c).msg, /end year/);
+    assert.deepStrictEqual(marks.read({ label: 'x' }, ['2011'], {}, c).item, { label: 'x', date: { y: 2011 } });
+    const mum = P.TAIL.find(p => p.label === 'Visits with Mum');
+    assert.match(tail.read(mum, ['12', ''], mum, c).msg, /year they were born/);
+    assert.deepStrictEqual(tail.read(mum, ['12', '1930'], mum, c).item, { label: 'Visits with Mum', perYear: 12, born: 1930, until: 101 });
+  },
+  'survey: a stage inside one year never ends before it starts'() {
+    const dob = { y: 1984, m: 4, d: 9 }, c = { dob, years: 90, today: { y: 2026, m: 12, d: 31 } };
+    for (const p of P.LAYERS[0].presets) {
+      const { item } = Q.KINDS.stages.read(p, ['2010', '2010'], Q.KINDS.stages.guess(p, dob), c);
+      assert(D.resolve(item.end, 'end') >= D.resolve(item.start, 'start'), p.label);
+    }
+  },
+  'correcting a birth date moves the guesses and keeps what was typed'() {
+    const old = { y: 1968, m: 3, d: 14 }, dob = { y: 1986, m: 9, d: 14 }, today = D.fromDay(D.today());
+    const big = P.PLANS.find(p => p.label === 'Next big birthday'), school = Q.schooling(old);
+    school[2] = { ...school[2], end: { y: 2004 } };
+    const s = { ...S.blank(), dob: old, stages: [...school, { id: 'j', layer: 'work', label: 'Bakery', colour: 1, start: { y: 2002 }, end: null }],
+      marks: [{ id: 'w', label: 'Got married', date: { y: 2012 } }, { id: 'b', label: big.label, date: big.guess(old, today) }] };
+    assert.strictEqual(S.changeDob(s, dob), true);
+    assert.deepStrictEqual(s.stages.map(x => x.start), [...Q.schooling(dob).map(x => x.start), { y: 2002 }]);
+    assert.deepStrictEqual([s.stages[2].end, s.marks[0].date, s.marks[1].date], [{ y: 2004 }, { y: 2012 }, big.guess(dob, today)]);
+    assert.strictEqual(S.changeDob(s, dob), false);
+  },
+  'next big birthday: still to come this year counts, and leap days are real dates'() {
+    const { guess } = P.PLANS.find(p => p.label === 'Next big birthday'), dec = { y: 1987, m: 12, d: 1 };
+    assert.deepStrictEqual(guess(dec, { y: 2027, m: 3, d: 1 }), { y: 2027, m: 12, d: 1 });
+    assert.deepStrictEqual(guess(dec, { y: 2027, m: 12, d: 1 }), { y: 2037, m: 12, d: 1 });
+    assert.deepStrictEqual(guess({ y: 1984, m: 2, d: 29 }, { y: 2026, m: 12, d: 31 }), { y: 2034, m: 3, d: 1 });
+    assert.strictEqual(P.nextBig({ y: 2026, m: 5, d: 1 }, { y: 2026, m: 12, d: 31 }), 10);
+  },
+  'a bare year in the birth year lands on the grid'() {
+    const dob = { y: 2026, m: 10, d: 5 }, born = D.birthday(dob, 0);
+    assert.strictEqual(G.markDay({ y: 2026 }, dob), born); assert(G.markDay({ y: 2025 }, dob) < born);
+    assert(G.markDay({ y: 2026, m: 9 }, dob) < born); assert.strictEqual(G.markDay({ y: 2026, m: 10 }, dob), D.toDay(2026, 10, 15));
+  },
+  'items keep their ids when reloaded, and repeated ids are separated'() {
+    const mark = id => ({ id, label: 'x', date: { y: 2001 } });
+    const ids = S.clean({ v: 1, dob: { y: 1990, m: 1, d: 1 }, marks: [mark('a'), mark('a'), mark(7)] }).marks.map(m => m.id);
+    assert.strictEqual(ids[0], 'a'); assert.strictEqual(new Set(ids).size, 3); assert(ids.every(i => typeof i === 'string'));
+  },
+  'the school years everyone starts with survive being saved'() {
+    for (const dob of [{ y: 2026, m: 12, d: 1 }, { y: 1988, m: 2, d: 29 }, { y: 1931, m: 5, d: 2 }]) {
+      const got = S.clean(JSON.parse(JSON.stringify({ ...S.blank(), dob, step: 2, stages: Q.schooling(dob) })));
+      assert.deepStrictEqual(got.stages.map(s => s.label), ['Early childhood', 'Primary school', 'High school']);
     }
   },
   'events have real dates, unique ids and run in order'() {

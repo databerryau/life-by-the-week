@@ -1,20 +1,29 @@
 // The ready-made lists. A guess function turns a birth date into likely dates, which people can change.
 (function (root) {
+  const D = root.LBW && root.LBW.dates || require('./dates.js');
+
   // Victorian rule: children who turn five by 30 April start Prep that year.
   const prep = b => b.m <= 4 ? b.y + 5 : b.y + 6;
+  // The next birthday ending in 0 that hasn't happened yet.
+  function nextBig(b, now) {
+    const n = Math.ceil((now.y - b.y) / 10) * 10;
+    return D.birthday(b, n) > D.toDay(now.y, now.m, now.d) ? n : n + 10;
+  }
   const age = n => b => ({ start: { y: b.y + n } });
 
+  // The number on a life stage is its colour, picked so stages that usually follow each other are easy
+  // to tell apart, colour-blind readers included.
   const LAYERS = [
     { id: 'life', name: 'Life', presets: [
-      ['Early childhood', b => ({ start: { ...b }, end: { y: prep(b), m: 1 } })],
-      ['Primary school', b => ({ start: { y: prep(b), m: 2 }, end: { y: prep(b) + 7, m: 1 } })],
-      ['High school', b => ({ start: { y: prep(b) + 7, m: 2 }, end: { y: prep(b) + 12, m: 11 } })],
-      ['Gap year', b => ({ start: { y: prep(b) + 13, m: 1 }, end: { y: prep(b) + 13, m: 12 } })],
-      ['TAFE or apprenticeship', b => ({ start: { y: prep(b) + 13, m: 2 }, end: { y: prep(b) + 16, m: 12 } })],
-      ['University', b => ({ start: { y: prep(b) + 13, m: 3 }, end: { y: prep(b) + 15, m: 11 } })],
-      ['Working life', b => ({ start: { y: prep(b) + 16, m: 2 }, end: { y: b.y + 67, m: b.m } })],
-      ['Raising kids', null],
-      ['Retirement', b => ({ start: { y: b.y + 67, m: b.m } })]
+      ['Early childhood', b => ({ start: { ...b }, end: { y: prep(b), m: 1 } }), 0],
+      ['Primary school', b => ({ start: { y: prep(b), m: 2 }, end: { y: prep(b) + 7, m: 1 } }), 1],
+      ['High school', b => ({ start: { y: prep(b) + 7, m: 2 }, end: { y: prep(b) + 12, m: 11 } }), 2],
+      ['Gap year', b => ({ start: { y: prep(b) + 13, m: 1 }, end: { y: prep(b) + 13, m: 12 } }), 4],
+      ['TAFE or apprenticeship', b => ({ start: { y: prep(b) + 13, m: 2 }, end: { y: prep(b) + 16, m: 12 } }), 7],
+      ['University', b => ({ start: { y: prep(b) + 13, m: 3 }, end: { y: prep(b) + 15, m: 11 } }), 3],
+      ['Working life', b => ({ start: { y: prep(b) + 16, m: 2 }, end: { y: b.y + 67, m: b.m } }), 6],
+      ['Raising kids', null, 5],
+      ['Retirement', b => ({ start: { y: b.y + 67, m: b.m } }), 4]
     ] },
     { id: 'work', name: 'Work', presets: [
       ['Casual job', age(16)], ['First full-time job', age(22)], ['Next job', null], ['Current job', null],
@@ -43,7 +52,7 @@
     ['Child born', null], ['Big trip', null], ['Changed careers', null], ['Lost someone', null]
   ];
   const PLANS = [
-    ['Next big birthday', (b, now) => ({ y: b.y + Math.ceil((now.y - b.y + 1) / 10) * 10, m: b.m, d: b.d })],
+    ['Next big birthday', (b, now) => D.fromDay(D.birthday(b, nextBig(b, now)))],
     ['Pay off the mortgage', null], ['Trip I keep talking about', null], ['Kids finish school', null],
     ['Long service leave', null], ['Retire', b => ({ y: b.y + 67, m: b.m })]
   ];
@@ -55,9 +64,10 @@
     ['Visits with Mum', 12, true], ['Visits with Dad', 12, true], ['Christmases with my parents', 1, true]
   ];
 
-  const pair = ([label, guess]) => ({ label, guess });
+  const pair = ([label, guess, colour]) => ({ label, guess, colour });
   root.LBW = root.LBW || {};
   root.LBW.presets = {
+    nextBig,
     LAYERS: LAYERS.map(l => ({ ...l, presets: l.presets.map(pair) })),
     MILESTONES: MILESTONES.map(pair),
     PLANS: PLANS.map(pair),
@@ -66,11 +76,11 @@
       v: 1, name: 'Sam', dob: { y: 1986, m: 9, d: 14 }, years: 90, layer: 'life', example: true,
       stages: [
         ['life', 'Early childhood', 0, { y: 1986, m: 9, d: 14 }, { y: 1992, m: 1 }],
-        ['life', 'Primary school', 4, { y: 1992, m: 2 }, { y: 1999, m: 1 }],
-        ['life', 'High school', 1, { y: 1999, m: 2 }, { y: 2004, m: 11 }],
+        ['life', 'Primary school', 1, { y: 1992, m: 2 }, { y: 1999, m: 1 }],
+        ['life', 'High school', 2, { y: 1999, m: 2 }, { y: 2004, m: 11 }],
         ['life', 'University', 3, { y: 2005, m: 3 }, { y: 2008, m: 11 }],
-        ['life', 'Working life', 2, { y: 2009, m: 2 }, { y: 2053, m: 9 }],
-        ['life', 'Retirement', 6, { y: 2053, m: 9 }, null],
+        ['life', 'Working life', 6, { y: 2009, m: 2 }, { y: 2053, m: 9 }],
+        ['life', 'Retirement', 4, { y: 2053, m: 9 }, null],
         ['work', 'Bakery on Saturdays', 5, { y: 2002, m: 11 }, { y: 2007, m: 2 }],
         ['work', 'Graduate engineer', 0, { y: 2009, m: 2 }, { y: 2013, m: 6 }],
         ['work', 'London contract', 4, { y: 2013, m: 9 }, { y: 2015, m: 8 }],

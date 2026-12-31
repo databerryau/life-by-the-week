@@ -19,7 +19,10 @@ Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html)
 | `dates.js` | Date and week maths |
 | `draw.js` | Squares, poster and sharing image |
 | `store.js` | Saving, loading and checking backups |
-| `app.js` | The page itself |
+| `ui.js` | Small helpers for building the page |
+| `survey.js` | The six opening questions |
+| `app.js` | The page itself: panels, dialogs, saving and loading |
+| `preview.png` | The picture shown when someone shares the link |
 
 ## Checks
 

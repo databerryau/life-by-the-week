@@ -42,11 +42,12 @@ input[type=checkbox], input[type=radio] { width: 1.2rem; height: 1.2rem; margin:
 .error { color: var(--bad); margin-top: .8rem; }
 .small { font-size: .95rem; color: var(--soft); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1.2rem 0 .8rem; }
-.field { margin-top: 1rem; }
+.field { display: block; margin-top: 1rem; }
 .hint { margin-top: .5rem; }
 legend, .label { display: block; margin-bottom: .3rem; }
 .date { display: grid; grid-template-columns: 4.5rem 1fr 6rem; gap: .5rem; }
 .date label { font-size: .9rem; color: var(--soft); }
+.date input, .date select { font-size: 1rem; color: var(--ink); } /* iPhones zoom the page in on anything smaller */
 
 .survey { padding: 1.2rem 1rem .6rem; min-width: 0; }
 .survey form { max-width: 34rem; }
@@ -56,10 +57,14 @@ legend, .label { display: block; margin-bottom: .3rem; }
 .progress i.on { background: var(--ink); border-color: var(--ink); }
 .options { margin-top: .8rem; }
 .option { display: flex; flex-wrap: wrap; align-items: center; column-gap: .8rem; border-bottom: 1px solid var(--hair); min-height: 3.1rem; }
-.option .check { flex: 1 1 10rem; }
+.option .check { flex: 1 1 8rem; }
 .options > .check { border-bottom: 1px solid var(--hair); min-height: 3.1rem; }
 .years { display: flex; align-items: center; gap: .45rem; color: var(--soft); padding: .2rem 0; }
 .years input:not([type=checkbox]) { width: 4.1rem; min-height: 2.5rem; color: var(--ink); text-align: center; font-variant-numeric: tabular-nums; }
+
+.foot { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--hair); margin: 1rem -2px 0; padding: .6rem 2px .2rem; z-index: 1; }
+.foot .actions { margin: .5rem 0; }
+#strip { display: block; width: 100%; }
 
 .sheet { padding: .8rem .75rem 1.25rem; min-width: 0; }
 .numbers { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .6rem; padding-inline: .25rem; }
@@ -104,7 +109,7 @@ canvas#grid { display: block; width: 100%; touch-action: manipulation; cursor: c
 .left .count { font: 400 2.9rem/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; }
 .left .dots { display: flex; flex-wrap: wrap; gap: 3px; margin: .6rem 0 .3rem; }
 .left .dots i { width: 7px; height: 7px; background: var(--soft); }
-.preview { display: block; width: 100%; max-width: 17rem; margin-top: .9rem; border: 1px solid var(--hair); }
+.preview { display: block; width: 100%; height: auto; max-width: 17rem; margin-top: .9rem; border: 1px solid var(--hair); }
 
 dialog { width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 1.3rem; border: 0; background: var(--paper); color: inherit; }
 dialog:modal { overscroll-behavior: contain; }
@@ -116,19 +121,25 @@ dialog::backdrop { background: rgb(21 23 26 / .45); overflow: hidden; overscroll
 .swatches input:checked + span { outline-color: var(--ink); }
 .swatches input:focus-visible + span { box-shadow: 0 0 0 5px var(--edge); }
 
-.toast { position: fixed; left: 50%; bottom: 1rem; translate: -50% 0; background: var(--ink); color: var(--paper); padding: .7rem 1rem; max-width: calc(100vw - 2rem); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 5; }
-.toast.on { opacity: 1; }
+.toast { position: fixed; left: 50%; bottom: 1rem; translate: -50% 0; background: var(--ink); color: var(--paper); padding: .7rem 1rem; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: 1rem; width: max-content; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; z-index: 5; }
+.toast.on { opacity: 1; visibility: visible; }
+.toast button { min-height: 2.25rem; background: none; border-color: currentColor; }
+.toast button:hover { background: #3A4048 !important; }
+.toast :focus-visible { outline-color: var(--paper); }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 
 @media (min-width: 1000px) {
   .top { padding: 1.1rem 1.75rem .5rem; }
-  main { display: grid; grid-template-columns: 25rem minmax(0, 1fr); align-items: start; }
+  main { display: grid; grid-template-columns: 26rem minmax(0, 1fr); align-items: start; }
   .survey, .rail { grid-area: 1 / 1; }
   .sheet { grid-area: 1 / 2; padding: 1rem 1.75rem 1.5rem 1rem; }
-  .survey { padding: 1.4rem 1.75rem; position: sticky; top: 0; }
-  .rail { position: sticky; top: 0; max-height: 100dvh; overflow: auto; }
+  .survey { padding: 1.4rem 1.75rem 0; }
+  /* 4.4rem is the header, so the buttons at the bottom are on screen before anyone scrolls. */
+  .survey, .rail { position: sticky; top: 0; max-height: calc(100dvh - 4.4rem); overflow: auto; scrollbar-width: thin; }
   .tabs { padding-inline: 1.25rem .5rem; }
   .panel { padding-inline: 1.75rem 1rem; }
+  #strip, #panel-layers { display: none; }
   .layers { max-width: 30rem; }
+  .toast { top: 1rem; bottom: auto; } /* clear of the week's buttons at the bottom */
   .readout { position: sticky; bottom: 0; background: var(--paper); padding-bottom: .5rem; }
 }

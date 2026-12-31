@@ -22,6 +22,12 @@
     return Math.max(0, Math.floor(left * item.perYear));
   }
 
+  // A bare year or month sits in the middle of it. In the birth year that can land before the birth, so it moves up to it.
+  function markDay(date, dob) {
+    const day = D.resolve(date, 'mark'), born = D.birthday(dob, 0);
+    return day < born && !date.d && D.resolve(date, 'end') >= born ? born : day;
+  }
+
   function buildModel(state, now) {
     const { dob } = state, years = state.years, total = years * 52;
     const m = { years, total, current: -1, fill: new Array(total).fill(null), marks: new Map(), labels: [],
@@ -55,7 +61,7 @@
       m.marks.get(index).push({ text, kind, day });
       m.labels.push({ index, day, text, kind, year: D.fromDay(day).y });
     };
-    for (const k of state.marks) add(D.resolve(k.date, 'mark'), k.label, 'milestone');
+    for (const k of state.marks) add(markDay(k.date, dob), k.label, 'milestone');
     for (const p of PACKS) {
       if (!state.packs[p.id]) continue;
       for (const e of p.events) if (!state.hidden[e.id]) add(D.resolve(D.fromIso(e.date), 'mark'), e.label, 'event');
@@ -63,6 +69,14 @@
     m.labels.sort((x, y) => x.day - y.day);
     m.tail = state.tail.map(t => ({ id: t.id, label: t.label, count: tailCount(t, dob, years, now) }));
     return m;
+  }
+
+  // Other stages that share more than a year with this one. Less than that is usually two stages
+  // meeting in the same year, which looks right on the grid.
+  function overlapping(m, id) {
+    const s = m.stages.find(x => x.id === id);
+    if (!s) return [];
+    return m.stages.filter(x => x !== s && Math.min(x.b, s.b) - Math.max(x.a, s.a) > 366).map(x => x.label);
   }
 
   // Rows are grouped in tens with a small gap so ages are easy to find.
@@ -200,6 +214,20 @@
     return L;
   }
 
+  // The whole life squashed into four rows, one column per year. Shown beside the survey buttons on a phone.
+  function drawStrip(canvas, m, dpr) {
+    const W = Math.round(canvas.clientWidth * dpr), cell = Math.floor(W / m.years), left = col => Math.round(col * W / m.years);
+    canvas.width = W; canvas.height = cell * 4 + 4;
+    canvas.style.height = canvas.height / dpr + 'px';
+    const ctx = canvas.getContext('2d'), now = Math.floor(m.current / 13);
+    for (let i = 0; i < m.years * 4; i++) {
+      const weeks = Array.from({ length: 13 }, (_, w) => i * 13 + w), stage = weeks.map(w => m.fill[w]).find(Boolean);
+      const mine = weeks.some(w => (m.marks.get(w) || []).some(k => k.kind === 'milestone'));
+      ctx.fillStyle = i === now || mine ? INK : i > now ? stage ? tint(stage.colour, 0.45) : '#DDE1E4' : stage ? stage.colour : BLANK;
+      ctx.fillRect(left(Math.floor(i / 4)), 2 + (i % 4) * cell, cell - 1, cell - 1);
+    }
+  }
+
   function drawKey(ctx, x, y, size, m, right) {
     const has = k => m.labels.some(l => l.kind === k);
     const items = [['This week', { current: true }], ['Still to come', { future: true }]];
@@ -215,10 +243,12 @@
     });
   }
 
-  const sheet = (w, h) => {
+  // Pictures are laid out at full size. A smaller `width` gives a preview without the memory cost.
+  const sheet = (w, h, width = w) => {
     const c = document.createElement('canvas');
-    c.width = w; c.height = h;
+    c.width = width; c.height = Math.round(h * width / w);
     const ctx = c.getContext('2d');
+    ctx.scale(width / w, width / w);
     ctx.fillStyle = PAPER; ctx.fillRect(0, 0, w, h);
     return [c, ctx];
   };
@@ -226,9 +256,10 @@
   const livedText = m => m.lived === 1 ? 'week lived' : 'weeks lived';
 
   // A-series proportions. Kept under 16.7 million pixels, the most an iPhone canvas allows.
-  function drawPoster(m, { priv = false } = {}) {
+  const POSTER_COUNTS = 6;
+  function drawPoster(m, { priv = false, width } = {}) {
     const W = 3307, H = 4677, M = 190;
-    const [c, ctx] = sheet(W, H);
+    const [c, ctx] = sheet(W, H, width);
     ctx.fillStyle = INK; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     ctx.font = font(700, 96); ctx.fillText(fit(ctx, title(m, priv), 1700), M, M + 80);
     ctx.font = font(700, 430); const big = num(m.lived); ctx.fillText(big, M - 12, M + 470);
@@ -249,7 +280,7 @@
     }
     ctx.fillStyle = INK; ctx.fillRect(M, M + 540, W - 2 * M, 22);
 
-    const tail = m.tail.slice(0, 6), foot = tail.length ? 380 : 110;
+    const tail = priv ? [] : m.tail.slice(0, POSTER_COUNTS), foot = tail.length ? 380 : 110;
     const top = M + 640, room = H - M - foot - top, ages = 100, labelW = 800;
     const cell = Math.floor(Math.min(room / rowUnits(m.years), (W - 2 * M - ages - labelW) / 52));
     const L = { x: M + ages, y: top, cell, ageSize: 40 };
@@ -268,7 +299,7 @@
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
       tail.forEach((t, i) => {
         ctx.font = font(700, 130); ctx.fillText(num(t.count), M + i * w, y + 135);
-        ctx.font = font(400, 44); ctx.fillText(fit(ctx, (priv ? '' : t.label[0].toLowerCase() + t.label.slice(1) + ' ') + 'left', w - 30), M + i * w, y + 192);
+        ctx.font = font(400, 44); ctx.fillText(fit(ctx, t.label + ' left', w - 30), M + i * w, y + 192);
       });
     }
     ctx.font = font(400, 44); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -278,9 +309,9 @@
   }
 
   // 4:5, the tallest shape most feeds show without cropping.
-  function drawShare(m, { priv = true } = {}) {
+  function drawShare(m, { priv = true, width } = {}) {
     const W = 2160, H = 2700, M = 110;
-    const [c, ctx] = sheet(W, H);
+    const [c, ctx] = sheet(W, H, width);
     const cell = Math.floor(Math.min((H - 2 * M) / rowUnits(m.years), 1380 / 52));
     const gridW = 52 * cell, L = { x: W - M - gridW, y: M, cell, ageSize: 34 };
     drawGrid(ctx, m, L);
@@ -312,6 +343,6 @@
   }
 
   root.LBW = root.LBW || {};
-  root.LBW.draw = { COLOURS, INK, SIGN, num, buildModel, tailCount, drawScreen, drawPoster, drawShare, hit, place, rowUnits };
+  root.LBW.draw = { COLOURS, POSTER_COUNTS, num, buildModel, markDay, overlapping, tailCount, drawScreen, drawStrip, drawPoster, drawShare, hit, place, rowUnits };
   if (typeof module !== 'undefined') module.exports = root.LBW.draw;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
