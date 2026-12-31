@@ -32,6 +32,8 @@
     return !msg;
   }
 
+  const credit = () => h('p', { class: 'small credit' }, 'Based on ', h('a', { href: 'https://waitbutwhy.com/2014/05/life-weeks.html', target: '_blank', rel: 'noopener' }, 'Your Life in Weeks'), ' by Tim Urban of Wait But Why.');
+
   let timer;
   function toast(msg, undo) {
     const box = document.getElementById('toast');
@@ -74,5 +76,5 @@
     };
   }
 
-  root.LBW.ui = { h, btn, field, group, textInput, numberInput, fault, check, toast, dateFields };
+  root.LBW.ui = { h, btn, field, group, textInput, numberInput, fault, check, credit, toast, dateFields };
 })(globalThis);

@@ -77,7 +77,7 @@
 
   // app: { state(), commit(), go(step), example(), load() }
   function mount(box, app) {
-    const { h, btn, field, textInput, numberInput, fault, check, dateFields } = root.LBW.ui;
+    const { h, btn, field, textInput, numberInput, fault, check, credit, dateFields } = root.LBW.ui;
 
     const asks = {
       birth() {
@@ -164,7 +164,8 @@
             step > 1 && !last && btn('Skip the rest', () => leave(0), 'plain'),
             step === 1 && !app.state().dob && btn('See an example', app.example, 'plain'))),
         step === 1 && h('p', { class: 'small' }, 'Your answers are kept in this browser only. Nothing is sent anywhere.'),
-        step === 1 && !app.state().dob && h('p', { class: 'small' }, 'Been here before? ', btn('Load a backup', app.load, 'plain')));
+        step === 1 && !app.state().dob && h('p', { class: 'small' }, 'Been here before? ', btn('Load a backup', app.load, 'plain')),
+        step === 1 && credit());
       box.replaceChildren(form);
     };
   }

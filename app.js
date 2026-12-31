@@ -1,7 +1,7 @@
 // The page: holds the saved state, redraws after every change, and runs the panels and dialogs.
 (function () {
   const { dates: D, presets: P, draw: G, store: S, survey, ui, PACKS } = window.LBW;
-  const { h, btn, field, group, textInput, numberInput, fault, check, toast, dateFields } = ui;
+  const { h, btn, field, group, textInput, numberInput, fault, check, credit, toast, dateFields } = ui;
   const $ = id => document.getElementById(id);
   const plural = (n, one) => `${G.num(n)} ${one}${n === 1 ? '' : 's'}`;
   const grid = $('grid'), panel = $('panel'), rail = $('rail'), menu = $('menu'), dialog = $('dialog');
@@ -435,7 +435,8 @@
         h('h3', null, 'Backup'),
         h('p', null, 'Your grid lives in this browser only. Safari can clear it if you don’t visit for a week. A backup file keeps it safe, and moves it to another device.'),
         h('div', { class: 'actions' }, btn('Save backup', saveBackup), btn('Load backup', () => $('file').click())),
-        h('h3', null, 'Start again'), h('div', { class: 'actions' }, btn('Reset everything', reset))
+        h('h3', null, 'Start again'), h('div', { class: 'actions' }, btn('Reset everything', reset)),
+        credit()
       ];
     }
   };

@@ -6,7 +6,7 @@ Your life as a grid of weeks. Six short questions fill in the first version, the
 
 ![Four made-up lives side by side, each drawn as a grid of coloured squares with one square per week](samples/four-lives.png)
 
-Inspired by [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html) by Tim Urban.
+The original idea is [Your Life in Weeks](https://waitbutwhy.com/2014/05/life-weeks.html) by Tim Urban of [Wait But Why](https://waitbutwhy.com). This app isn't connected with them.
 
 - No build step and no dependencies. Open `index.html`, or serve the folder.
 - Private. What you enter is kept in your own browser's local storage. Nothing is sent, collected or tracked.

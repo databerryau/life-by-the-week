@@ -44,6 +44,8 @@ input[type=checkbox], input[type=radio] { width: 1.2rem; height: 1.2rem; margin:
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1.2rem 0 .8rem; }
 .field { display: block; margin-top: 1rem; }
 .hint { margin-top: .5rem; }
+.credit { margin-top: 1.5rem; }
+.credit a { color: inherit; }
 legend, .label { display: block; margin-bottom: .3rem; }
 .date { display: grid; grid-template-columns: 4.5rem 1fr 6rem; gap: .5rem; }
 .date label { font-size: .9rem; color: var(--soft); }
